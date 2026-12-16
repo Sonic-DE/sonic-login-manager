@@ -148,7 +148,7 @@ add_dependencies(CursorStartupTest CursorStartupHelper)
 find_program(XVFB_RUN_EXECUTABLE xvfb-run)
 find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session)
 if(XVFB_RUN_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
-    add_test(NAME CursorStartup COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 800x600x24"
+    add_test(NAME CursorStartup COMMAND ${XVFB_RUN_EXECUTABLE} -a -s "-screen 0 1280x1024x24"
         ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_COMMAND} -E env
         QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=generic QT_NO_XDG_DESKTOP_PORTAL=1
         SONICLOGIN_CURSOR_TEST_ISOLATED=1 $<TARGET_FILE:CursorStartupTest>)
