@@ -455,7 +455,11 @@ bool collectSettings(QMap<QString, QString> *configs, QMap<QString, QByteArray> 
                 const auto inherited = index.group(QStringLiteral("Icon Theme")).readEntry("Inherits", QStringList());
                 for (const auto &parent : inherited) {
                     const QString name = parent == QLatin1String("default") ? QStringLiteral("silver") : parent;
-                    if (!name.isEmpty() && !addTheme(QStringLiteral("icons/") + name)) {
+                    // Icon lookup skips parents that aren't installed, such as Papirus's breeze-dark.
+                    if (name.isEmpty() || sourcesFor(QStringLiteral("icons/") + name).isEmpty()) {
+                        continue;
+                    }
+                    if (!addTheme(QStringLiteral("icons/") + name)) {
                         return false;
                     }
                 }

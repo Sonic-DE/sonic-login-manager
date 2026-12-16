@@ -4,6 +4,7 @@ Sonic Login Manager is the SonicDE login screen: it greets you when your compute
 
 ## Unreleased
 
+- Apply Desktop Settings on the Login Screen settings page works with icon themes that build on a theme you don't have installed, such as Papirus building on Breeze, instead of failing with "Selected theme is not installed".
 - Text and icons on the login screen are sharp again. The clock and date have a stronger glow (on dark themes) or shadow (on light themes) behind them while only the wallpaper shows, and it fades away when the rest of the login screen and its blurred background appear.
 - The on-screen keyboard and keyboard layout buttons now appear together with the rest of the login controls, instead of staying over the clock while the screen is idle.
 - On systems that keep 64-bit libraries in `lib64`, such as Gentoo and Fedora, the login screen and its settings page now read the same system-wide defaults as the login manager, in `/usr/lib/soniclogin`.

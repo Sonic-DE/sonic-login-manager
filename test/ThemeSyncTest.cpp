@@ -249,7 +249,7 @@ private Q_SLOTS:
                     "ChosenGlobal\nDefaultDarkLookAndFeel=ChosenGlobal\n"));
         QVERIFY(put(config + "/plasmarc", "[Theme]\nname=ChosenDesktop\n"));
         QVERIFY(put(config + "/kcminputrc", "[Mouse]\ncursorTheme=ChosenCursor\ncursorSize=24\n[Libinput][Touchpad]\nLeftHanded=true\n"));
-        QVERIFY(put(icons + "/ChosenIcons/index.theme", "[Icon Theme]\nName=ChosenIcons\nInherits=SystemParent\n"));
+        QVERIFY(put(icons + "/ChosenIcons/index.theme", "[Icon Theme]\nName=ChosenIcons\nInherits=SystemParent,NotInstalledParent\n"));
         QVERIFY(put(icons + "/ChosenIcons/icon.svg", "selected icon"));
         QVERIFY(put(system + "/icons/SystemParent/index.theme", "[Icon Theme]\nName=SystemParent\nInherits=ChosenIcons\n"));
         QVERIFY(put(system + "/icons/SystemParent/parent.svg", "inherited icon"));
