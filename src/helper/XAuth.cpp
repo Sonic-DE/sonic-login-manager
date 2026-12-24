@@ -16,7 +16,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  ***************************************************************************/
 
-#include <QDebug>
+#include <Sonic/Logging/Log>
+
 #include <QDir>
 #include <QRandomGenerator>
 #include <QScopeGuard>
@@ -60,7 +61,7 @@ QString XAuth::authDirectory() const
 void XAuth::setAuthDirectory(const QString &path)
 {
     if (m_setup) {
-        qWarning("Unable to set xauth directory after setup");
+        sonicWarning() << "Unable to set xauth directory after setup";
         return;
     }
 
@@ -89,11 +90,11 @@ bool XAuth::setup()
     // Set path
     m_authFile.setFileTemplate(m_authDir + QStringLiteral("/xauth_XXXXXX"));
     if (!m_authFile.open()) {
-        qCritical() << "Failed to create xauth file in:" << m_authDir;
+        sonicCritical() << "Failed to create xauth file in:" << m_authDir;
         return false;
     }
 
-    qDebug() << "Xauthority path:" << authPath();
+    sonicDebug() << "Xauthority path:" << authPath();
 
     m_setup = true;
 
@@ -103,7 +104,7 @@ bool XAuth::setup()
 bool XAuth::addCookie(const QString &display)
 {
     if (!m_setup) {
-        qWarning("Please setup xauth before adding a cookie");
+        sonicWarning() << "Please setup xauth before adding a cookie";
         return false;
     }
 
@@ -112,10 +113,10 @@ bool XAuth::addCookie(const QString &display)
 
 bool XAuth::writeCookieToFile(const QString &display, const QString &fileName, QByteArray cookie)
 {
-    qDebug() << "Writing cookie to" << fileName;
+    sonicDebug() << "Writing cookie to" << fileName;
 
     if (display.size() < 2 || display[0] != QLatin1Char(':') || cookie.size() != 16) {
-        qWarning().nospace() << "Unexpected DISPLAY='" << display << "' or cookie.size() = " << cookie.size();
+        sonicWarning().nospace() << "Unexpected DISPLAY='" << display << "' or cookie.size() = " << cookie.size();
         return false;
     }
 
@@ -127,7 +128,7 @@ bool XAuth::writeCookieToFile(const QString &display, const QString &fileName, Q
     auto error = errno;
     umask(oldumask);
     if (authFp == nullptr) {
-        qWarning().nospace() << "fopen() failed with errno=" << error;
+        sonicWarning().nospace() << "fopen() failed with errno=" << error;
         return false;
     }
 
@@ -157,7 +158,7 @@ bool XAuth::writeCookieToFile(const QString &display, const QString &fileName, Q
 
     errno = 0;
     if (XauWriteAuth(authFp, &auth) == 0) {
-        qWarning().nospace() << "XauWriteAuth(FamilyLocal) failed with errno=" << errno;
+        sonicWarning().nospace() << "XauWriteAuth(FamilyLocal) failed with errno=" << errno;
         return false;
     }
 
@@ -166,12 +167,12 @@ bool XAuth::writeCookieToFile(const QString &display, const QString &fileName, Q
     auth.address_length = 0;
     errno = 0;
     if (XauWriteAuth(authFp, &auth) == 0) {
-        qWarning().nospace() << "XauWriteAuth(FamilyWild) failed with errno=" << errno;
+        sonicWarning().nospace() << "XauWriteAuth(FamilyWild) failed with errno=" << errno;
         return false;
     }
 
     if (fflush(authFp) != 0) {
-        qWarning().nospace() << "fflush() failed with errno=" << errno;
+        sonicWarning().nospace() << "fflush() failed with errno=" << errno;
         return false;
     }
 
