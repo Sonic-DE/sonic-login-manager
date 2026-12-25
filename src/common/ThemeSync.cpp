@@ -214,6 +214,20 @@ void removeStaging(int parentFd, int stagingFd, const QByteArray &name)
     unlinkat(parentFd, name.constData(), AT_REMOVEDIR);
 }
 
+// Puts everything written so far on the disk that holds the descriptor. An fsync() for each
+// file of an icon theme takes minutes on a slow disk.
+bool flushFileSystem(int fd)
+{
+#ifdef Q_OS_LINUX
+    return syncfs(fd) == 0;
+#else
+    Q_UNUSED(fd)
+    ::sync();
+    return true;
+#endif
+}
+
+// The caller flushes what it wrote with flushFileSystem() before replacing the old copy.
 bool writeFileAt(int directoryFd, const QByteArray &name, const QByteArray &bytes)
 {
     const int fd = openat(directoryFd, name.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -231,7 +245,7 @@ bool writeFileAt(int directoryFd, const QByteArray &name, const QByteArray &byte
         }
         written += count;
     }
-    const bool complete = written == bytes.size() && fchmod(fd, 0644) == 0 && fsync(fd) == 0;
+    const bool complete = written == bytes.size() && fchmod(fd, 0644) == 0;
     return ::close(fd) == 0 && complete;
 }
 
@@ -643,6 +657,9 @@ bool install(const QString &home, const QString &relativeName, const QByteArray 
     if (!setOwnerAt(stagingFd, contentName, owner, group, error) || (!directory && !setOwnerAt(stagingFd, markerName, owner, group, error))) {
         return false;
     }
+    if (!flushFileSystem(stagingFd)) {
+        return fail(error, QStringLiteral("Cannot write theme assets to disk: %1").arg(relativeName));
+    }
     // Keep the previous copy until the replacement is complete and ready.
     if (targetExists && renameat(parentFd, targetName.constData(), stagingFd, previousName.constData()) != 0) {
         return fail(error, QStringLiteral("Cannot replace synchronized theme: %1").arg(relativeName));
@@ -704,7 +721,7 @@ bool writeConfig(const QString &home, const QString &relativeName, const std::op
         removeStaging(parentFd, stagingFd, stagingName);
     });
     const QByteArray configName("config");
-    if (!writeFileAt(stagingFd, configName, text->toUtf8()) || !setOwnerAt(stagingFd, configName, owner, group, error)) {
+    if (!writeFileAt(stagingFd, configName, text->toUtf8()) || !setOwnerAt(stagingFd, configName, owner, group, error) || !flushFileSystem(stagingFd)) {
         return fail(error, QStringLiteral("Cannot write synchronized configuration: %1").arg(name));
     }
     // Atomic replacement does not follow an existing greeter-owned symlink.

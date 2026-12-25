@@ -20,7 +20,32 @@
 #include <algorithm>
 #include <unistd.h>
 
+#ifdef Q_OS_LINUX
+#include <sys/syscall.h>
+#endif
+
 using namespace SONICLOGIN;
+
+#ifdef Q_OS_LINUX
+// Counts the flushes ThemeSync.cpp asks for: these replace the C library's functions here.
+static int fileFlushes = 0;
+static int fileSystemFlushes = 0;
+static QByteArray flushWatchPath;
+static bool replacedBeforeFlush = false;
+
+extern "C" int fsync(int fd)
+{
+    ++fileFlushes;
+    return int(syscall(SYS_fsync, fd));
+}
+
+extern "C" int syncfs(int fd) noexcept
+{
+    ++fileSystemFlushes;
+    replacedBeforeFlush = replacedBeforeFlush || access(flushWatchPath.constData(), F_OK) == 0;
+    return int(syscall(SYS_syncfs, fd));
+}
+#endif
 
 namespace {
 bool put(const QString &path, const QByteArray &bytes)
@@ -124,6 +149,32 @@ private Q_SLOTS:
         QVERIFY2(ThemeSync::install(home, "icons/UserTheme", data, &error), qPrintable(error));
         QVERIFY(!QFile::exists(installed + "/alias.svg"));
         QVERIFY(!QFile::exists(installed + "/inherited.svg"));
+    }
+
+    void flushesOnceForAWholeTheme()
+    {
+#ifdef Q_OS_LINUX
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        QList<QPair<QString, QByteArray>> files;
+        for (int i = 0; i < 50; ++i) {
+            files.append({QStringLiteral("apps/icon-%1.svg").arg(i), QByteArray::number(i)});
+        }
+        const QString installed = home.path() + "/.local/share/icons/Theme";
+        flushWatchPath = QFile::encodeName(installed);
+        fileFlushes = fileSystemFlushes = 0;
+        replacedBeforeFlush = false;
+        QString error;
+        QVERIFY2(ThemeSync::install(home.path(), "icons/Theme", archive(files), &error), qPrintable(error));
+        QCOMPARE(fileFlushes, 0);
+        QCOMPARE(fileSystemFlushes, 1);
+        QVERIFY(!replacedBeforeFlush);
+        for (const auto &file : files) {
+            QCOMPARE(get(installed + QLatin1Char('/') + file.first), file.second);
+        }
+#else
+        QSKIP("The flushes are only counted on Linux");
+#endif
     }
 
     void rejectsTraversal_data()
