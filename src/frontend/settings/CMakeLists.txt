@@ -29,4 +29,5 @@ target_link_libraries(settings
     KF6::ConfigQml
     KF6::I18n
     KF6::Package
+    Sonic::Logging
 )

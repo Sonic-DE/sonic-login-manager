@@ -24,9 +24,9 @@
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
-#include <QDebug>
 #include <QFileInfo>
 #include <QProcess>
+#include <Sonic/Logging/Log>
 
 namespace SONICLOGIN
 {
@@ -74,7 +74,7 @@ public:
     UPowerBackend(const QString &service, const QString &path, const QString &interface)
     {
         m_interface = new QDBusInterface(service, path, interface, QDBusConnection::systemBus());
-        qWarning() << "PowerManager: UPowerBackend created for service:" << service;
+        sonicWarning() << "PowerManager: UPowerBackend created for service:" << service;
     }
 
     ~UPowerBackend()
@@ -92,22 +92,22 @@ public:
         reply = m_interface->call(QStringLiteral("SuspendAllowed"));
         if (reply.isValid() && reply.value()) {
             caps |= Capability::Suspend;
-            qWarning() << "PowerManager: UPower SuspendAllowed = true";
+            sonicWarning() << "PowerManager: UPower SuspendAllowed = true";
         } else {
-            qWarning() << "PowerManager: UPower SuspendAllowed failed or false:" << reply.error().message();
+            sonicWarning() << "PowerManager: UPower SuspendAllowed failed or false:" << reply.error().message();
         }
 
         // hibernate
         reply = m_interface->call(QStringLiteral("HibernateAllowed"));
         if (reply.isValid() && reply.value()) {
             caps |= Capability::Hibernate;
-            qWarning() << "PowerManager: UPower HibernateAllowed = true";
+            sonicWarning() << "PowerManager: UPower HibernateAllowed = true";
         } else {
-            qWarning() << "PowerManager: UPower HibernateAllowed failed or false:" << reply.error().message();
+            sonicWarning() << "PowerManager: UPower HibernateAllowed failed or false:" << reply.error().message();
         }
 
         // return capabilities
-        qWarning() << "PowerManager: UPowerBackend capabilities:" << caps;
+        sonicWarning() << "PowerManager: UPowerBackend capabilities:" << caps;
         return caps;
     }
 
@@ -180,7 +180,7 @@ public:
     SeatManagerBackend(const QString &service, const QString &path, const QString &interface)
     {
         m_interface = new QDBusInterface(service, path, interface, QDBusConnection::systemBus());
-        qWarning() << "PowerManager: SeatManagerBackend created for service:" << service;
+        sonicWarning() << "PowerManager: SeatManagerBackend created for service:" << service;
     }
 
     ~SeatManagerBackend()
@@ -198,49 +198,50 @@ public:
         reply = m_interface->call(QStringLiteral("CanPowerOff"));
         if (reply.isValid() && (reply.value() == QLatin1String("yes"))) {
             caps |= Capability::PowerOff;
-            qWarning() << "PowerManager:" << m_interface->service() << "CanPowerOff = yes";
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanPowerOff = yes";
         } else {
-            qWarning() << "PowerManager:" << m_interface->service() << "CanPowerOff failed or no:" << reply.error().message() << "value:" << reply.value();
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanPowerOff failed or no:" << reply.error().message() << "value:" << reply.value();
         }
 
         // reboot
         reply = m_interface->call(QStringLiteral("CanReboot"));
         if (reply.isValid() && (reply.value() == QLatin1String("yes"))) {
             caps |= Capability::Reboot;
-            qWarning() << "PowerManager:" << m_interface->service() << "CanReboot = yes";
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanReboot = yes";
         } else {
-            qWarning() << "PowerManager:" << m_interface->service() << "CanReboot failed or no:" << reply.error().message() << "value:" << reply.value();
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanReboot failed or no:" << reply.error().message() << "value:" << reply.value();
         }
 
         // suspend
         reply = m_interface->call(QStringLiteral("CanSuspend"));
         if (reply.isValid() && (reply.value() == QLatin1String("yes"))) {
             caps |= Capability::Suspend;
-            qWarning() << "PowerManager:" << m_interface->service() << "CanSuspend = yes";
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanSuspend = yes";
         } else {
-            qWarning() << "PowerManager:" << m_interface->service() << "CanSuspend failed or no:" << reply.error().message() << "value:" << reply.value();
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanSuspend failed or no:" << reply.error().message() << "value:" << reply.value();
         }
 
         // hibernate
         reply = m_interface->call(QStringLiteral("CanHibernate"));
         if (reply.isValid() && (reply.value() == QLatin1String("yes"))) {
             caps |= Capability::Hibernate;
-            qWarning() << "PowerManager:" << m_interface->service() << "CanHibernate = yes";
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanHibernate = yes";
         } else {
-            qWarning() << "PowerManager:" << m_interface->service() << "CanHibernate failed or no:" << reply.error().message() << "value:" << reply.value();
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanHibernate failed or no:" << reply.error().message() << "value:" << reply.value();
         }
 
         // hybrid sleep
         reply = m_interface->call(QStringLiteral("CanHybridSleep"));
         if (reply.isValid() && (reply.value() == QLatin1String("yes"))) {
             caps |= Capability::HybridSleep;
-            qWarning() << "PowerManager:" << m_interface->service() << "CanHybridSleep = yes";
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanHybridSleep = yes";
         } else {
-            qWarning() << "PowerManager:" << m_interface->service() << "CanHybridSleep failed or no:" << reply.error().message() << "value:" << reply.value();
+            sonicWarning() << "PowerManager:" << m_interface->service() << "CanHybridSleep failed or no:" << reply.error().message()
+                           << "value:" << reply.value();
         }
 
         // return capabilities
-        qWarning() << "PowerManager: SeatManagerBackend (" << m_interface->service() << ") capabilities:" << caps;
+        sonicWarning() << "PowerManager: SeatManagerBackend (" << m_interface->service() << ") capabilities:" << caps;
         return caps;
     }
 
@@ -282,43 +283,43 @@ private:
 PowerManager::PowerManager(QObject *parent)
     : QObject(parent)
 {
-    qWarning() << "PowerManager: Initializing PowerManager...";
+    sonicWarning() << "PowerManager: Initializing PowerManager...";
 
     QDBusConnectionInterface *interface = QDBusConnection::systemBus().interface();
     if (!interface) {
-        qWarning() << "PowerManager: No system bus interface available!";
+        sonicWarning() << "PowerManager: No system bus interface available!";
         return;
     }
 
     if (!interface->isServiceRegistered(LOGIN1_SERVICE)) {
-        qWarning() << "PowerManager: Service" << LOGIN1_SERVICE << "is NOT registered on system bus";
+        sonicWarning() << "PowerManager: Service" << LOGIN1_SERVICE << "is NOT registered on system bus";
     }
     if (!interface->isServiceRegistered(CK2_SERVICE)) {
-        qWarning() << "PowerManager: Service" << CK2_SERVICE << "is NOT registered on system bus";
+        sonicWarning() << "PowerManager: Service" << CK2_SERVICE << "is NOT registered on system bus";
     }
     if (!interface->isServiceRegistered(UPOWER_SERVICE)) {
-        qWarning() << "PowerManager: Service" << UPOWER_SERVICE << "is NOT registered on system bus";
+        sonicWarning() << "PowerManager: Service" << UPOWER_SERVICE << "is NOT registered on system bus";
     }
 
     // check if login1 interface exists
     if (interface->isServiceRegistered(LOGIN1_SERVICE)) {
-        qWarning() << "PowerManager: Found login1 service, creating backend";
+        sonicWarning() << "PowerManager: Found login1 service, creating backend";
         m_backends << new SeatManagerBackend(LOGIN1_SERVICE, LOGIN1_PATH, LOGIN1_OBJECT);
     }
 
     // check if ConsoleKit2 interface exists
     if (interface->isServiceRegistered(CK2_SERVICE)) {
-        qWarning() << "PowerManager: Found ConsoleKit2 service, creating backend";
+        sonicWarning() << "PowerManager: Found ConsoleKit2 service, creating backend";
         m_backends << new SeatManagerBackend(CK2_SERVICE, CK2_PATH, CK2_OBJECT);
     }
 
     // check if upower interface exists
     if (interface->isServiceRegistered(UPOWER_SERVICE)) {
-        qWarning() << "PowerManager: Found UPower service, creating backend";
+        sonicWarning() << "PowerManager: Found UPower service, creating backend";
         m_backends << new UPowerBackend(UPOWER_SERVICE, UPOWER_PATH, UPOWER_OBJECT);
     }
 
-    qWarning() << "PowerManager: Total backends created:" << m_backends.size();
+    sonicWarning() << "PowerManager: Total backends created:" << m_backends.size();
 }
 
 PowerManager::~PowerManager()
@@ -334,10 +335,10 @@ Capabilities PowerManager::capabilities() const
     for (PowerManagerBackend *backend : m_backends) {
         Capabilities backendCaps = backend->capabilities();
         caps |= backendCaps;
-        qWarning() << "PowerManager: Backend capabilities:" << backendCaps << "total now:" << caps;
+        sonicWarning() << "PowerManager: Backend capabilities:" << backendCaps << "total now:" << caps;
     }
 
-    qWarning() << "PowerManager: Final capabilities:" << caps;
+    sonicWarning() << "PowerManager: Final capabilities:" << caps;
     return caps;
 }
 

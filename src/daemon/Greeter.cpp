@@ -28,9 +28,9 @@
 #include <KConfigGroup>
 
 #include <QStandardPaths>
-#include <QtCore/QDebug>
 #include <QtCore/QProcess>
 #include <QtCore/QTimer>
+#include <Sonic/Logging/Log>
 #include <VirtualTerminal.h>
 
 namespace SONICLOGIN
@@ -98,14 +98,14 @@ bool Greeter::start()
 {
     // check flag
     if (m_started) {
-        qWarning() << "Greeter::start() returning false - already started!";
+        sonicWarning() << "Greeter::start() returning false - already started!";
         return false;
     }
 
     QString greeterCommand = QStringLiteral(BIN_INSTALL_DIR "/start-soniclogin-x11");
 
     if (greeterCommand.isEmpty()) {
-        qCritical("Could not find greeter: %s", qPrintable(greeterCommand));
+        sonicCritical().noquote() << QString::asprintf("Could not find greeter: %s", qPrintable(greeterCommand));
         return false;
     }
 
@@ -165,7 +165,7 @@ bool Greeter::start()
         m_env = env;
 
         // log message
-        qDebug() << "Greeter attempting to start...";
+        sonicDebug() << "Greeter attempting to start...";
 
         // start greeter
         m_auth->setUser(QStringLiteral("soniclogin"));
@@ -185,7 +185,7 @@ void Greeter::insertEnvironmentList(QStringList names, QProcessEnvironment sourc
         if (sourceEnv.contains(*it)) {
             targetEnv.insert(*it, sourceEnv.value(*it));
         } else {
-            qDebug() << "Greeter env:" << *it << "not set in system environment, skipping";
+            sonicDebug() << "Greeter env:" << *it << "not set in system environment, skipping";
         }
     }
 }
@@ -194,12 +194,12 @@ void Greeter::stop()
 {
     // check flag
     if (!m_started) {
-        qWarning() << "Greeter::stop() called but m_started=false, returning";
+        sonicWarning() << "Greeter::stop() called but m_started=false, returning";
         return;
     }
 
     // log message
-    qWarning() << "Greeter::stop() CALLED - TRACE: auth_user=" << m_auth->user() << "auth_isGreeter=" << m_auth->isGreeter();
+    sonicWarning() << "Greeter::stop() CALLED - TRACE: auth_user=" << m_auth->user() << "auth_isGreeter=" << m_auth->isGreeter();
     m_auth->stop();
 }
 
@@ -214,7 +214,7 @@ void Greeter::finished()
     m_started = false;
 
     // log message
-    qDebug() << "Greeter stopped.";
+    sonicDebug() << "Greeter stopped.";
 
     // clean up
     if (m_process) {
@@ -241,7 +241,7 @@ void Greeter::onSessionStarted(bool success)
 
     // log message
     if (!success) {
-        qCritical() << "Greeter session failed to start!";
+        sonicCritical() << "Greeter session failed to start!";
     }
 }
 
@@ -251,7 +251,7 @@ void Greeter::onHelperFinished(Auth::HelperExitStatus status)
     m_started = false;
 
     // log message
-    qDebug() << "Greeter stopped." << status;
+    sonicDebug() << "Greeter stopped." << status;
 
     // clean up
     m_auth->deleteLater();
@@ -274,27 +274,27 @@ bool Greeter::isRunning() const
 void Greeter::onReadyReadStandardError()
 {
     if (m_process) {
-        qDebug() << "Greeter errors:" << m_process->readAllStandardError().constData();
+        sonicDebug() << "Greeter errors:" << m_process->readAllStandardError().constData();
     }
 }
 
 void Greeter::onReadyReadStandardOutput()
 {
     if (m_process) {
-        qDebug() << "Greeter output:" << m_process->readAllStandardOutput().constData();
+        sonicDebug() << "Greeter output:" << m_process->readAllStandardOutput().constData();
     }
 }
 
 void Greeter::authInfo(const QString &message, Auth::Info info)
 {
     Q_UNUSED(info);
-    qDebug() << "Information from greeter session:" << message;
+    sonicDebug() << "Information from greeter session:" << message;
 }
 
 void Greeter::authError(const QString &message, Auth::Error error)
 {
     Q_UNUSED(error);
-    qWarning() << "Greeter::authError: Error from greeter session:" << message << "error type:" << error;
+    sonicWarning() << "Greeter::authError: Error from greeter session:" << message << "error type:" << error;
 }
 }
 

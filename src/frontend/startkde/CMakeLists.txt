@@ -12,15 +12,7 @@ include_directories(
 find_package(X11 REQUIRED COMPONENTS Xcursor)
 find_package(Qt6GuiPrivate REQUIRED)
 
-ecm_qt_declare_logging_category(start-soniclogin_SRCS HEADER debug.h
-                                IDENTIFIER PLASMA_STARTUP
-                                CATEGORY_NAME org.kde.startup
-                                DEFAULT_SEVERITY Debug
-                                DESCRIPTION "start-soniclogin-x11 debug"
-                                EXPORT PLASMAWORKSPACE
-                            )
-
-add_executable(start-soniclogin-x11 start-soniclogin.cpp ${start-soniclogin_SRCS})
+add_executable(start-soniclogin-x11 start-soniclogin.cpp)
 
 target_link_libraries(start-soniclogin-x11 PRIVATE
     Qt::Core

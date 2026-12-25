@@ -18,8 +18,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusReply>
-#include <QDebug>
 #include <QStandardPaths>
+#include <Sonic/Logging/Log>
 
 #include "Configuration.h"
 #include "LogindDBusTypes.h"
@@ -88,7 +88,7 @@ QString XOrgUserHelper::display() const
 
 bool XOrgUserHelper::start(const QString &cmd)
 {
-    qInfo() << "XOrgUserHelper::start: Starting XOrgUserHelper";
+    sonicInfo() << "XOrgUserHelper::start: Starting XOrgUserHelper";
 
     // Create xauthority
     QString xdgRuntimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
@@ -97,13 +97,13 @@ bool XOrgUserHelper::start(const QString &cmd)
     }
     m_xauth.setAuthDirectory(xdgRuntimeDir);
     if (!m_xauth.setup()) {
-        qCritical() << "XOrgUserHelper::start: XAuth setup failed!";
+        sonicCritical() << "XOrgUserHelper::start: XAuth setup failed!";
         return false;
     }
 
     // Start server process
     if (!startServer(cmd)) {
-        qCritical() << "XOrgUserHelper::start: X server start failed!";
+        sonicCritical() << "XOrgUserHelper::start: X server start failed!";
         return false;
     }
 
@@ -117,7 +117,7 @@ void XOrgUserHelper::stop()
 {
     // Waiting below can quit the app and re-enter stop() via aboutToQuit.
     if (QProcess *serverProcess = std::exchange(m_serverProcess, nullptr)) {
-        qInfo("Stopping server...");
+        sonicInfo().noquote() << QString::asprintf("Stopping server...");
         serverProcess->terminate();
         if (!serverProcess->waitForFinished(5000)) {
             serverProcess->kill();
@@ -147,28 +147,28 @@ bool XOrgUserHelper::startProcess(const QString &cmd, const QProcessEnvironment 
         process->setChildProcessModifier([]() {
             int before_tty = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SYS_TTY_CONFIG, 0, 0);
             int before_pcap = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SETPCAP, 0, 0);
-            qInfo() << "XOrgUserHelper child: before capset ambient CAP_SYS_TTY_CONFIG=" << (before_tty == 1 ? "YES" : "NO");
-            qInfo() << "XOrgUserHelper child: before capset ambient CAP_SETPCAP=" << (before_pcap == 1 ? "YES" : "NO");
+            sonicInfo() << "XOrgUserHelper child: before capset ambient CAP_SYS_TTY_CONFIG=" << (before_tty == 1 ? "YES" : "NO");
+            sonicInfo() << "XOrgUserHelper child: before capset ambient CAP_SETPCAP=" << (before_pcap == 1 ? "YES" : "NO");
             struct __user_cap_header_struct capHeader = {_LINUX_CAPABILITY_VERSION_3, 0};
             struct __user_cap_data_struct capData[2] = {};
             if (capget(&capHeader, capData) == 0) {
-                qInfo() << "XOrgUserHelper child: capget eff=" << ((capData[0].effective & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
-                qInfo() << "XOrgUserHelper child: capget prm=" << ((capData[0].permitted & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
-                qInfo() << "XOrgUserHelper child: capget inh=" << ((capData[0].inheritable & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
+                sonicInfo() << "XOrgUserHelper child: capget eff=" << ((capData[0].effective & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
+                sonicInfo() << "XOrgUserHelper child: capget prm=" << ((capData[0].permitted & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
+                sonicInfo() << "XOrgUserHelper child: capget inh=" << ((capData[0].inheritable & (1U << CAP_SYS_TTY_CONFIG)) ? "YES" : "NO");
                 capData[0].effective |= (1U << CAP_SYS_TTY_CONFIG);
                 capData[0].permitted |= (1U << CAP_SYS_TTY_CONFIG);
                 capData[0].inheritable |= (1U << CAP_SYS_TTY_CONFIG);
                 if (capset(&capHeader, capData) == 0) {
                     if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SYS_TTY_CONFIG, 0, 0) < 0) {
-                        qWarning() << "XOrgUserHelper: Failed to raise CAP_SYS_TTY_CONFIG ambient";
+                        sonicWarning() << "XOrgUserHelper: Failed to raise CAP_SYS_TTY_CONFIG ambient";
                     }
                     int after_tty = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SYS_TTY_CONFIG, 0, 0);
-                    qInfo() << "XOrgUserHelper child: after ambient raise CAP_SYS_TTY_CONFIG=" << (after_tty == 1 ? "YES" : "NO");
+                    sonicInfo() << "XOrgUserHelper child: after ambient raise CAP_SYS_TTY_CONFIG=" << (after_tty == 1 ? "YES" : "NO");
                 } else {
-                    qWarning() << "XOrgUserHelper: capset failed";
+                    sonicWarning() << "XOrgUserHelper: capset failed";
                 }
             } else {
-                qWarning() << "XOrgUserHelper: capget failed";
+                sonicWarning() << "XOrgUserHelper: capget failed";
             }
         });
     }
@@ -187,7 +187,7 @@ bool XOrgUserHelper::startProcess(const QString &cmd, const QProcessEnvironment 
             // (EE) errors, (WW) warnings, (!!) notices, or lines about module loading failures
             if (line.contains("(EE)") || line.contains("(WW)") || line.contains("(!!)") || line.contains("Failed to load") || line.contains("exited")
                 || line.contains("error") || line.contains("Error")) {
-                qWarning("[%s] %s", qPrintable(program), line.constData());
+                sonicWarning().noquote() << QString::asprintf("[%s] %s", qPrintable(program), line.constData());
             }
         }
     };
@@ -199,16 +199,16 @@ bool XOrgUserHelper::startProcess(const QString &cmd, const QProcessEnvironment 
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             process,
             [program, process, quitOnFinish](int exitCode, QProcess::ExitStatus exitStatus) {
-                qCritical() << "XOrgUserHelper: process" << program << "finished with exitCode:" << exitCode << "exitStatus:" << exitStatus
-                            << "error:" << process->error() << process->errorString();
+                sonicCritical() << "XOrgUserHelper: process" << program << "finished with exitCode:" << exitCode << "exitStatus:" << exitStatus
+                                << "error:" << process->error() << process->errorString();
                 if (quitOnFinish) {
                     if (exitCode != 0 || exitStatus != QProcess::NormalExit) {
-                        qCritical() << "XOrgUserHelper::startProcess: ABNORMAL EXIT - process" << program << "exited with exitCode:" << exitCode
-                                    << "- calling QCoreApplication::quit()";
+                        sonicCritical() << "XOrgUserHelper::startProcess: ABNORMAL EXIT - process" << program << "exited with exitCode:" << exitCode
+                                        << "- calling QCoreApplication::quit()";
                         QCoreApplication::instance()->quit();
                     } else {
-                        qWarning() << "XOrgUserHelper: process" << program << "exited normally with exitCode:" << exitCode
-                                   << "- calling QCoreApplication::quit()";
+                        sonicWarning() << "XOrgUserHelper: process" << program << "exited normally with exitCode:" << exitCode
+                                       << "- calling QCoreApplication::quit()";
                         QCoreApplication::instance()->quit();
                     }
                 }
@@ -216,7 +216,9 @@ bool XOrgUserHelper::startProcess(const QString &cmd, const QProcessEnvironment 
 
     process->start(program, args);
     if (!process->waitForStarted(10000)) {
-        qWarning("XOrgUserHelper::startProcess: Failed to start \"%s\": %s", qPrintable(cmd), qPrintable(process->errorString()));
+        sonicWarning().noquote() << QString::asprintf("XOrgUserHelper::startProcess: Failed to start \"%s\": %s",
+                                                      qPrintable(cmd),
+                                                      qPrintable(process->errorString()));
         return false;
     }
 
@@ -235,7 +237,7 @@ bool XOrgUserHelper::startServer(const QString &cmd)
     // 0 == read from X, 1 == write to X
     int pipeFds[2];
     if (::pipe(pipeFds) != 0) {
-        qCritical("XOrgUserHelper::startServer: Could not create pipe to start X server");
+        sonicCritical().noquote() << QString::asprintf("XOrgUserHelper::startServer: Could not create pipe to start X server");
         return false;
     }
 
@@ -283,16 +285,16 @@ bool XOrgUserHelper::startServer(const QString &cmd)
     serverCmd += QLatin1Char(' ') + args.join(QLatin1Char(' '));
 
     // Start the server process
-    qInfo("XOrgUserHelper::startServer: Running server: %s", qPrintable(serverCmd));
+    sonicInfo().noquote() << QString::asprintf("XOrgUserHelper::startServer: Running server: %s", qPrintable(serverCmd));
     if (!startProcess(serverCmd, serverEnv, &m_serverProcess)) {
-        qCritical() << "XOrgUserHelper::startServer: startProcess failed, closing pipe";
+        sonicCritical() << "XOrgUserHelper::startServer: startProcess failed, closing pipe";
         ::close(pipeFds[0]);
         ::close(pipeFds[1]);
         return false;
     }
 
     // THEORY 2: Check if m_serverProcess is null after startProcess
-    qInfo("XOrgUserHelper::startServer: m_serverProcess=%p after startProcess", (void *)m_serverProcess);
+    sonicInfo().noquote() << QString::asprintf("XOrgUserHelper::startServer: m_serverProcess=%p after startProcess", (void *)m_serverProcess);
 
     // Close the other side of pipe in our process, otherwise reading
     // from it may stuck even X server exit
@@ -301,28 +303,28 @@ bool XOrgUserHelper::startServer(const QString &cmd)
     // Read the display number from the pipe
     QFile readPipe;
     if (!readPipe.open(pipeFds[0], QIODevice::ReadOnly)) {
-        qCritical("XOrgUserHelper::startServer: Failed to open pipe to start X Server");
+        sonicCritical().noquote() << QString::asprintf("XOrgUserHelper::startServer: Failed to open pipe to start X Server");
         ::close(pipeFds[0]);
         return false;
     }
     QByteArray displayNumber = readPipe.readLine();
     if (displayNumber.size() < 2) {
         // X server gave nothing (or a whitespace)
-        qCritical("XOrgUserHelper::startServer: Failed to read display number from pipe");
+        sonicCritical().noquote() << QString::asprintf("XOrgUserHelper::startServer: Failed to read display number from pipe");
         ::close(pipeFds[0]);
         return false;
     }
     displayNumber.prepend(QByteArray(":"));
     displayNumber.remove(displayNumber.size() - 1, 1); // trim trailing whitespace
     m_display = QString::fromLocal8Bit(displayNumber);
-    qDebug("X11 display: %s", qPrintable(m_display));
+    sonicDebug().noquote() << QString::asprintf("X11 display: %s", qPrintable(m_display));
     Q_EMIT displayChanged(m_display);
 
     // Generate xauthority file
     // For the X server's copy, the display number doesn't matter.
     // An empty file would result in no access control!
     if (!m_xauth.addCookie(m_display)) {
-        qCritical("XOrgUserHelper::startServer: Failed to write xauth file");
+        sonicCritical().noquote() << QString::asprintf("XOrgUserHelper::startServer: Failed to write xauth file");
         return false;
     }
 
@@ -340,25 +342,25 @@ void XOrgUserHelper::startDisplayCommand()
 
     // Display setup script
     auto cmd = DATA_INSTALL_DIR "/scripts/Xsetup";
-    qInfo("Running display setup script: %s", cmd);
+    sonicInfo().noquote() << QString::asprintf("Running display setup script: %s", cmd);
     QProcess *displayScript = nullptr;
     if (startProcess(cmd, env, &displayScript, false)) {
         // THEORY 1: Check if Xsetup script exit code causes helper to quit
-        qInfo("XOrgUserHelper::startDisplayCommand: Xsetup finished with exitCode=%d", displayScript->exitCode());
+        sonicInfo().noquote() << QString::asprintf("XOrgUserHelper::startDisplayCommand: Xsetup finished with exitCode=%d", displayScript->exitCode());
         if (!displayScript->waitForFinished(30000)) {
-            qWarning("XOrgUserHelper::startDisplayCommand: Xsetup timed out, killing");
+            sonicWarning().noquote() << QString::asprintf("XOrgUserHelper::startDisplayCommand: Xsetup timed out, killing");
             displayScript->kill();
         }
         displayScript->deleteLater();
     } else {
-        qCritical("XOrgUserHelper::startDisplayCommand: startProcess for Xsetup failed!");
+        sonicCritical().noquote() << QString::asprintf("XOrgUserHelper::startDisplayCommand: startProcess for Xsetup failed!");
     }
 }
 
 void XOrgUserHelper::displayFinished()
 {
     auto cmd = DATA_INSTALL_DIR "/scripts/Xstop";
-    qInfo("XOrgUserHelper::displayFinished: Running display stop script: %s", cmd);
+    sonicInfo().noquote() << QString::asprintf("XOrgUserHelper::displayFinished: Running display stop script: %s", cmd);
     QProcess *displayStopScript = nullptr;
     if (startProcess(cmd, sessionEnvironment(), &displayStopScript, false)) {
         if (!displayStopScript->waitForFinished(5000)) {

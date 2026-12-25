@@ -17,8 +17,8 @@
 #include "SignalHandler.h"
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QSocketNotifier>
+#include <Sonic/Logging/Log>
 
 #include <mutex>
 #include <signal.h>
@@ -55,7 +55,7 @@ SignalHandler::SignalHandler(QObject *parent)
 void SignalHandler::initialize()
 {
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sigintFd)) {
-        qCritical() << "Failed to create socket pair for SIGINT handling.";
+        sonicCritical() << "Failed to create socket pair for SIGINT handling.";
     }
 
     struct sigaction sigint = {};
@@ -64,12 +64,12 @@ void SignalHandler::initialize()
     sigint.sa_flags = SA_RESTART;
 
     if (sigaction(SIGINT, &sigint, 0) > 0) {
-        qCritical() << "Failed to set up SIGINT handler.";
+        sonicCritical() << "Failed to set up SIGINT handler.";
         return;
     }
 
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sigtermFd)) {
-        qCritical() << "Failed to create socket pair for SIGTERM handling.";
+        sonicCritical() << "Failed to create socket pair for SIGTERM handling.";
     }
 
     struct sigaction sigterm = {};
@@ -78,12 +78,12 @@ void SignalHandler::initialize()
     sigterm.sa_flags = SA_RESTART;
 
     if (sigaction(SIGTERM, &sigterm, 0) > 0) {
-        qCritical() << "Failed to set up SIGTERM handler.";
+        sonicCritical() << "Failed to set up SIGTERM handler.";
         return;
     }
 
     if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sigcustomFd)) {
-        qCritical() << "Failed to create socket pair for custom signals handling.";
+        sonicCritical() << "Failed to create socket pair for custom signals handling.";
     }
 }
 
@@ -95,7 +95,7 @@ void SignalHandler::addCustomSignal(int signal)
     sigcustom.sa_flags = SA_RESTART;
 
     if (sigaction(signal, &sigcustom, 0) > 0) {
-        qCritical() << "Failed to set up " << strsignal(signal) << " handler.";
+        sonicCritical() << "Failed to set up " << strsignal(signal) << " handler.";
         return;
     }
 }
@@ -104,7 +104,7 @@ void SignalHandler::intSignalHandler(int)
 {
     char a = 1;
     if (::write(sigintFd[0], &a, sizeof(a)) == -1) {
-        qCritical() << "Error writing to the SIGINT handler";
+        sonicCritical() << "Error writing to the SIGINT handler";
         return;
     }
 }
@@ -113,7 +113,7 @@ void SignalHandler::termSignalHandler(int)
 {
     char a = 1;
     if (::write(sigtermFd[0], &a, sizeof(a)) == -1) {
-        qCritical() << "Error writing to the SIGTERM handler";
+        sonicCritical() << "Error writing to the SIGTERM handler";
         return;
     }
 }
@@ -121,7 +121,7 @@ void SignalHandler::termSignalHandler(int)
 void SignalHandler::customSignalHandler(int signal)
 {
     if (::write(sigcustomFd[0], &signal, sizeof(signal)) == -1) {
-        qCritical() << "Error writing to the " << strsignal(signal) << " handler";
+        sonicCritical() << "Error writing to the " << strsignal(signal) << " handler";
         return;
     }
 }
@@ -135,12 +135,12 @@ void SignalHandler::handleSigint()
     char a;
     if (::read(sigintFd[1], &a, sizeof(a)) == -1) {
         // something went wrong!
-        qCritical() << "Error reading from the socket";
+        sonicCritical() << "Error reading from the socket";
         return;
     }
 
     // log event
-    qWarning() << "Signal received: SIGINT";
+    sonicWarning() << "Signal received: SIGINT";
 
     // emit signal
     emit sigintReceived();
@@ -158,12 +158,12 @@ void SignalHandler::handleSigterm()
     char a;
     if (::read(sigtermFd[1], &a, sizeof(a)) == -1) {
         // something went wrong!
-        qCritical() << "Error reading from the socket";
+        sonicCritical() << "Error reading from the socket";
         return;
     }
 
     // log event
-    qWarning() << "Signal received: SIGTERM";
+    sonicWarning() << "Signal received: SIGTERM";
 
     // emit signal
     emit sigtermReceived();
@@ -181,12 +181,12 @@ void SignalHandler::handleSigCustom()
     int signal;
     if (::read(sigcustomFd[1], &signal, sizeof(signal)) == -1) {
         // something went wrong!
-        qCritical() << "Error reading from the socket";
+        sonicCritical() << "Error reading from the socket";
         return;
     }
 
     // log event
-    qWarning() << "Signal received: " << strsignal(signal);
+    sonicWarning() << "Signal received: " << strsignal(signal);
 
     // emit signal
     emit customSignalReceived(signal);

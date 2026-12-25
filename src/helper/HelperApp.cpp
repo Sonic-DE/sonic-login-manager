@@ -19,7 +19,6 @@
 
 #include <Sonic/Logging/Logging>
 
-#include <QtCore/QDebug>
 #include <QtCore/QFile>
 #include <QtCore/QTimer>
 #include <QtNetwork/QLocalSocket>
@@ -49,20 +48,20 @@ HelperApp::HelperApp(int &argc, char **argv)
     , m_socket(new QLocalSocket(this))
 {
     Sonic::Logging::install({.rotateOnStartup = true});
-    qInfo() << "HelperApp: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
+    sonicInfo() << "HelperApp: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
     SignalHandler *s = new SignalHandler(this);
 
     QObject::connect(s, &SignalHandler::sigtermReceived, this, [this] {
         pid_t ppid = getppid();
         QString parentName = getProcessNameByPid(ppid);
-        qWarning() << "HelperApp: Received SIGTERM - diagnostic information:"
-                   << "parentProcess(PPID)=" << ppid << "=" << parentName << "m_user=" << m_user << "m_id=" << m_id << "m_backend=" << (void *)m_backend
-                   << "m_session=" << (void *)m_session << "socket_state=" << (m_socket ? m_socket->state() : -1)
-                   << "socket_error=" << (m_socket ? m_socket->errorString() : QStringLiteral("<null>")) << "session_path=" << m_session->path()
-                   << "session_processEnvironment=" << m_session->processEnvironment().toStringList()
-                   << "pamResult=" << (m_backend ? m_backend->pamResult() : -1)
-                   << "pamErrorString=" << (m_backend ? m_backend->pamErrorString() : QStringLiteral("<null>"))
-                   << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
+        sonicWarning() << "HelperApp: Received SIGTERM - diagnostic information:"
+                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "m_user=" << m_user << "m_id=" << m_id << "m_backend=" << (void *)m_backend
+                       << "m_session=" << (void *)m_session << "socket_state=" << (m_socket ? m_socket->state() : -1)
+                       << "socket_error=" << (m_socket ? m_socket->errorString() : QStringLiteral("<null>")) << "session_path=" << m_session->path()
+                       << "session_processEnvironment=" << m_session->processEnvironment().toStringList()
+                       << "pamResult=" << (m_backend ? m_backend->pamResult() : -1)
+                       << "pamErrorString=" << (m_backend ? m_backend->pamErrorString() : QStringLiteral("<null>"))
+                       << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
         QCoreApplication::instance()->exit(Auth::HELPER_SUCCESS);
     });
 
@@ -75,13 +74,13 @@ HelperApp::HelperApp(int &argc, char **argv)
         } else if (signal == SIGQUIT) {
             pid_t ppid = getppid();
             QString parentName = getProcessNameByPid(ppid);
-            qWarning() << "HelperApp: Received SIGQUIT (signal 3) - diagnostic information:"
-                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "m_user=" << m_user << "m_id=" << m_id << "m_backend=" << (void *)m_backend
-                       << "m_session=" << (void *)m_session << "socket_state=" << (m_socket ? m_socket->state() : -1)
-                       << "socket_error=" << (m_socket ? m_socket->errorString() : QStringLiteral("<null>")) << "session_path=" << m_session->path()
-                       << "pamResult=" << (m_backend ? m_backend->pamResult() : -1)
-                       << "pamErrorString=" << (m_backend ? m_backend->pamErrorString() : QStringLiteral("<null>"))
-                       << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
+            sonicWarning() << "HelperApp: Received SIGQUIT (signal 3) - diagnostic information:"
+                           << "parentProcess(PPID)=" << ppid << "=" << parentName << "m_user=" << m_user << "m_id=" << m_id << "m_backend=" << (void *)m_backend
+                           << "m_session=" << (void *)m_session << "socket_state=" << (m_socket ? m_socket->state() : -1)
+                           << "socket_error=" << (m_socket ? m_socket->errorString() : QStringLiteral("<null>")) << "session_path=" << m_session->path()
+                           << "pamResult=" << (m_backend ? m_backend->pamResult() : -1)
+                           << "pamErrorString=" << (m_backend ? m_backend->pamErrorString() : QStringLiteral("<null>"))
+                           << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
             QCoreApplication::instance()->exit(Auth::HELPER_SUCCESS);
         }
     });
@@ -97,7 +96,7 @@ void HelperApp::setUp()
 
     if ((pos = args.indexOf(QStringLiteral("--socket"))) >= 0) {
         if (pos >= args.length() - 1) {
-            qCritical() << "This application is not supposed to be executed manually";
+            sonicCritical() << "This application is not supposed to be executed manually";
             exit(Auth::HELPER_OTHER_ERROR);
             return;
         }
@@ -106,7 +105,7 @@ void HelperApp::setUp()
 
     if ((pos = args.indexOf(QStringLiteral("--id"))) >= 0) {
         if (pos >= args.length() - 1) {
-            qCritical() << "This application is not supposed to be executed manually";
+            sonicCritical() << "This application is not supposed to be executed manually";
             exit(Auth::HELPER_OTHER_ERROR);
             return;
         }
@@ -115,7 +114,7 @@ void HelperApp::setUp()
 
     if ((pos = args.indexOf(QStringLiteral("--start"))) >= 0) {
         if (pos >= args.length() - 1) {
-            qCritical() << "This application is not supposed to be executed manually";
+            sonicCritical() << "This application is not supposed to be executed manually";
             exit(Auth::HELPER_OTHER_ERROR);
             return;
         }
@@ -124,7 +123,7 @@ void HelperApp::setUp()
 
     if ((pos = args.indexOf(QStringLiteral("--user"))) >= 0) {
         if (pos >= args.length() - 1) {
-            qCritical() << "This application is not supposed to be executed manually";
+            sonicCritical() << "This application is not supposed to be executed manually";
             exit(Auth::HELPER_OTHER_ERROR);
             return;
         }
@@ -133,7 +132,7 @@ void HelperApp::setUp()
 
     if ((pos = args.indexOf(QStringLiteral("--display-server"))) >= 0) {
         if (pos >= args.length() - 1) {
-            qCritical() << "This application is not supposed to be executed manually";
+            sonicCritical() << "This application is not supposed to be executed manually";
             exit(Auth::HELPER_OTHER_ERROR);
             return;
         }
@@ -150,7 +149,7 @@ void HelperApp::setUp()
     }
 
     if (server.isEmpty() || m_id <= 0) {
-        qCritical() << "This application is not supposed to be executed manually";
+        sonicCritical() << "This application is not supposed to be executed manually";
         exit(Auth::HELPER_OTHER_ERROR);
         return;
     }
@@ -169,7 +168,7 @@ void HelperApp::sendMessage(Msg message, const Fields &...fields)
     output << message;
     ((output << fields), ...);
     if (!m_connection || !m_connection->sendBlocking(quint32(message), payload, -1)) {
-        qCritical() << "Couldn't send message" << message << "to the daemon";
+        sonicCritical() << "Couldn't send message" << message << "to the daemon";
     }
 }
 
@@ -183,7 +182,7 @@ QByteArray HelperApp::receivePayload()
     }
     const std::optional<Sonic::Ipc::Frame> frame = m_connection->waitForFrame(-1);
     if (!frame) {
-        qCritical() << "No reply from the daemon";
+        sonicCritical() << "No reply from the daemon";
         return {};
     }
     return frame->payload;
@@ -198,7 +197,7 @@ void HelperApp::doAuth()
     sendMessage(Msg::HELLO, m_id);
 
     if (!m_backend->start(m_user)) {
-        qCritical() << "doAuth: PAM backend start failed, exiting with HELPER_AUTH_ERROR";
+        sonicCritical() << "doAuth: PAM backend start failed, exiting with HELPER_AUTH_ERROR";
         authenticated(QString());
         exit(Auth::HELPER_AUTH_ERROR);
         return;
@@ -206,7 +205,7 @@ void HelperApp::doAuth()
 
     Q_ASSERT(getuid() == 0);
     if (!m_backend->authenticate()) {
-        qCritical() << "doAuth: PAM authentication failed, exiting with HELPER_AUTH_ERROR";
+        sonicCritical() << "doAuth: PAM authentication failed, exiting with HELPER_AUTH_ERROR";
         authenticated(QString());
         exit(Auth::HELPER_AUTH_ERROR);
         return;
@@ -225,7 +224,7 @@ void HelperApp::doAuth()
         m_session->setProcessEnvironment(env);
 
         if (!m_backend->openSession()) {
-            qCritical() << "doAuth: backend openSession failed, exiting with HELPER_SESSION_ERROR";
+            sonicCritical() << "doAuth: backend openSession failed, exiting with HELPER_SESSION_ERROR";
             sessionOpened(false);
             exit(Auth::HELPER_SESSION_ERROR);
             return;
@@ -240,10 +239,10 @@ void HelperApp::doAuth()
 void HelperApp::sessionFinished(int status)
 {
     if (status != Auth::HELPER_SUCCESS) {
-        qWarning() << "HelperApp::sessionFinished() CALLED - TRACE:"
-                   << "status=" << status << "m_user=" << m_user << "m_id=" << m_id << "session_pid=" << m_session->processId()
-                   << "session_state=" << m_session->state() << "session_program=" << m_session->program()
-                   << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
+        sonicWarning() << "HelperApp::sessionFinished() CALLED - TRACE:"
+                       << "status=" << status << "m_user=" << m_user << "m_id=" << m_id << "session_pid=" << m_session->processId()
+                       << "session_state=" << m_session->state() << "session_program=" << m_session->program()
+                       << "isPamOpen=" << (m_backend ? m_backend->isPamOpen() : false);
     }
     exit(status);
 }
@@ -267,7 +266,7 @@ Request HelperApp::request(const Request &request)
     str >> m >> response;
     if (m != REQUEST) {
         response = Request();
-        qCritical() << "Received a wrong opcode instead of REQUEST:" << m;
+        sonicCritical() << "Received a wrong opcode instead of REQUEST:" << m;
     }
     return response;
 }
@@ -284,7 +283,7 @@ QProcessEnvironment HelperApp::authenticated(const QString &user)
     str >> m >> env;
     if (m != AUTHENTICATED) {
         env = QProcessEnvironment();
-        qCritical() << "Received a wrong opcode instead of AUTHENTICATED:" << m;
+        sonicCritical() << "Received a wrong opcode instead of AUTHENTICATED:" << m;
     }
     return env;
 }
@@ -296,7 +295,7 @@ void HelperApp::sessionOpened(bool success)
     QDataStream str(receivePayload());
     str >> m;
     if (m != SESSION_STATUS) {
-        qCritical() << "Received a wrong opcode instead of SESSION_STATUS:" << m;
+        sonicCritical() << "Received a wrong opcode instead of SESSION_STATUS:" << m;
     }
 
     // write successful login to utmp/wtmp for non-systemd session tracking
@@ -318,7 +317,7 @@ void HelperApp::displayServerStarted(const QString &displayName)
     QDataStream str(receivePayload());
     str >> m;
     if (m != DISPLAY_SERVER_STARTED) {
-        qCritical() << "Received a wrong opcode instead of DISPLAY_SERVER_STARTED:" << m;
+        sonicCritical() << "Received a wrong opcode instead of DISPLAY_SERVER_STARTED:" << m;
     }
 }
 
@@ -385,7 +384,7 @@ void HelperApp::utmpLogin(const QString &vt, const QString &displayName, const Q
     // write to utmp
     setutxent();
     if (!pututxline(&entry))
-        qWarning() << "Failed to write utmpx: " << strerror(errno);
+        sonicWarning() << "Failed to write utmpx: " << strerror(errno);
     endutxent();
 
 #if defined(Q_OS_LINUX)
@@ -424,7 +423,7 @@ void HelperApp::utmpLogout(const QString &vt, const QString &displayName, qint64
     // write to utmp
     setutxent();
     if (!pututxline(&entry))
-        qWarning() << "Failed to write utmpx: " << strerror(errno);
+        sonicWarning() << "Failed to write utmpx: " << strerror(errno);
     endutxent();
 
 #if defined(Q_OS_LINUX)

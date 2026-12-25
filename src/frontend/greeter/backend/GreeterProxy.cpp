@@ -22,7 +22,7 @@
 #include <Sonic/Ipc/Connection>
 
 #include <QDataStream>
-#include <QDebug>
+#include <Sonic/Logging/Log>
 
 namespace SONICLOGIN
 {
@@ -38,7 +38,7 @@ public:
     bool send(GreeterMessages message, const Fields &...fields) const
     {
         if (!connection) {
-            qWarning() << "GreeterProxy: not connected to the daemon; dropping message" << quint32(message);
+            sonicWarning() << "GreeterProxy: not connected to the daemon; dropping message" << quint32(message);
             return false;
         }
         QByteArray payload;
@@ -66,11 +66,11 @@ GreeterProxy::GreeterProxy(QObject *parent)
         d->send(GreeterMessages::Connect);
     });
     connect(d->client, &Sonic::Ipc::Client::connectionFailed, this, [](const QString &reason) {
-        qWarning() << "GreeterProxy: cannot connect to the daemon:" << reason;
+        sonicWarning() << "GreeterProxy: cannot connect to the daemon:" << reason;
     });
     const QString socket = qEnvironmentVariable("SONICLOGIN_SOCKET");
     if (socket.isEmpty()) {
-        qCritical() << "GreeterProxy: SONICLOGIN_SOCKET environment variable is empty!";
+        sonicCritical() << "GreeterProxy: SONICLOGIN_SOCKET environment variable is empty!";
     }
     // connect to server
     d->client->connectToServer(socket);
@@ -88,35 +88,35 @@ void GreeterProxy::setSessionModel(SessionModel *model)
 void GreeterProxy::login(const QString &user, const QString &password, const SONICLOGIN::SessionType sessionType, const QString &sessionFileName) const
 {
     if (!d->send(GreeterMessages::Login, user, password, static_cast<quint32>(sessionType), sessionFileName)) {
-        qWarning() << "GreeterProxy::login: sending failed";
+        sonicWarning() << "GreeterProxy::login: sending failed";
     }
 }
 
 void GreeterProxy::shutdown()
 {
     if (!d->send(GreeterMessages::PowerOff)) {
-        qWarning() << "GreeterProxy::shutdown: sending failed";
+        sonicWarning() << "GreeterProxy::shutdown: sending failed";
     }
 }
 
 void GreeterProxy::reboot()
 {
     if (!d->send(GreeterMessages::Reboot)) {
-        qWarning() << "GreeterProxy::reboot: sending failed";
+        sonicWarning() << "GreeterProxy::reboot: sending failed";
     }
 }
 
 void GreeterProxy::suspend()
 {
     if (!d->send(GreeterMessages::Suspend)) {
-        qWarning() << "GreeterProxy::suspend: sending failed";
+        sonicWarning() << "GreeterProxy::suspend: sending failed";
     }
 }
 
 void GreeterProxy::hibernate()
 {
     if (!d->send(GreeterMessages::Hibernate)) {
-        qWarning() << "GreeterProxy::hibernate: sending failed";
+        sonicWarning() << "GreeterProxy::hibernate: sending failed";
     }
 }
 
@@ -130,7 +130,7 @@ void GreeterProxy::frameReceived(quint32 type, const QByteArray &payload)
         quint32 message;
         input >> message;
         if (message != type) {
-            qWarning() << "GreeterProxy: frame type" << type << "doesn't match its message" << message;
+            sonicWarning() << "GreeterProxy: frame type" << type << "doesn't match its message" << message;
             return;
         }
 
@@ -139,18 +139,18 @@ void GreeterProxy::frameReceived(quint32 type, const QByteArray &payload)
             // Host name is read but not used in the greeter currently
             QString hostName;
             input >> hostName;
-            qDebug() << "Message received from daemon: HostName =" << hostName;
+            sonicDebug() << "Message received from daemon: HostName =" << hostName;
         } break;
         case DaemonMessages::LoginSucceeded: {
             // log message
-            qDebug() << "Message received from daemon: LoginSucceeded";
+            sonicDebug() << "Message received from daemon: LoginSucceeded";
 
             // emit signal
             emit loginSucceeded();
         } break;
         case DaemonMessages::LoginFailed: {
             // log message
-            qDebug() << "Message received from daemon: LoginFailed";
+            sonicDebug() << "Message received from daemon: LoginFailed";
 
             // emit signal
             emit loginFailed();
@@ -166,12 +166,12 @@ void GreeterProxy::frameReceived(quint32 type, const QByteArray &payload)
             QString message;
             input >> message;
 
-            qDebug() << "Information Message received from daemon: " << message;
+            sonicDebug() << "Information Message received from daemon: " << message;
             emit informationMessage(message);
         } break;
         default: {
             // log message
-            qWarning() << "Unknown message received from daemon, message type:" << message;
+            sonicWarning() << "Unknown message received from daemon, message type:" << message;
         }
         }
     }

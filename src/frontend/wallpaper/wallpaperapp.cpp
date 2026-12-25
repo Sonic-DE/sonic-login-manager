@@ -41,14 +41,14 @@ WallpaperApp::WallpaperApp(int &argc, char **argv)
     // main() installed it already; a second install changes nothing.
     Sonic::Logging::install({.rotateOnStartup = true});
 
-    qInfo() << "WallpaperApp: initialized"
-            << "platform=" << platformName() << "screens=" << screens().size();
+    sonicInfo() << "WallpaperApp: initialized"
+                << "platform=" << platformName() << "screens=" << screens().size();
 
     m_wallpaperPackage = KPackage::PackageLoader::self()->loadPackage(QStringLiteral("Plasma/Wallpaper"));
     m_wallpaperPackage.setPath(SonicLoginSettings::getInstance().wallpaperPluginId());
 
-    qInfo() << "WallpaperApp: wallpaper plugin package"
-            << "path=" << m_wallpaperPackage.path() << "valid=" << m_wallpaperPackage.isValid() << "pluginId=" << m_wallpaperPackage.metadata().pluginId();
+    sonicInfo() << "WallpaperApp: wallpaper plugin package"
+                << "path=" << m_wallpaperPackage.path() << "valid=" << m_wallpaperPackage.isValid() << "pluginId=" << m_wallpaperPackage.metadata().pluginId();
 }
 
 WallpaperApp::~WallpaperApp()
@@ -62,11 +62,11 @@ void WallpaperApp::start(bool testMode)
     setQuitOnLastWindowClosed(testMode);
 
     if (m_testMode) {
-        qInfo() << "WallpaperApp: starting standalone test window";
+        sonicInfo() << "WallpaperApp: starting standalone test window";
         if (QScreen *screen = primaryScreen()) {
             adoptScreen(screen);
         } else {
-            qWarning() << "WallpaperApp: no primary screen available for test window";
+            sonicWarning() << "WallpaperApp: no primary screen available for test window";
         }
         return;
     }
@@ -81,17 +81,17 @@ void WallpaperApp::start(bool testMode)
     auto bus = QDBusConnection::sessionBus();
     bus.registerObject(QStringLiteral("/Wallpaper"), this, QDBusConnection::ExportScriptableSlots);
     if (!bus.registerService(QStringLiteral("org.kde.plasma.wallpaper"))) {
-        qWarning() << "Failed to register DBus service org.kde.plasma.wallpaper:" << bus.lastError().message();
+        sonicWarning() << "Failed to register DBus service org.kde.plasma.wallpaper:" << bus.lastError().message();
     }
 }
 
 void WallpaperApp::adoptScreen(QScreen *screen)
 {
-    qInfo() << "WallpaperApp::adoptScreen:"
-            << "name=" << screen->name() << "geometry=" << screen->geometry() << "devicePixelRatio=" << screen->devicePixelRatio();
+    sonicInfo() << "WallpaperApp::adoptScreen:"
+                << "name=" << screen->name() << "geometry=" << screen->geometry() << "devicePixelRatio=" << screen->devicePixelRatio();
 
     if (screen->geometry().isNull()) {
-        qWarning() << "adoptScreen: Screen" << screen->name() << "has null geometry, deferring.";
+        sonicWarning() << "adoptScreen: Screen" << screen->name() << "has null geometry, deferring.";
         connect(screen, &QScreen::geometryChanged, this, [this, screen]() {
             if (!screen->geometry().isNull()) {
                 QObject::disconnect(sender());
@@ -131,13 +131,13 @@ void WallpaperApp::adoptScreen(QScreen *screen)
 
     window->setSource(QUrl(QStringLiteral("qrc:/qt/qml/org/kde/sonic/login/wallpaper/main.qml")));
     if (window->status() == QQmlComponent::Error) {
-        qWarning() << "Failed to load wallpaper host QML:" << window->errors();
+        sonicWarning() << "Failed to load wallpaper host QML:" << window->errors();
         return;
     }
 
     QQuickItem *wallpaperContainer = window->rootObject()->property("wallpaperContainer").value<QQuickItem *>();
     if (!wallpaperContainer) {
-        qWarning() << "Failed to find wallpaper container in wallpaper host QML";
+        sonicWarning() << "Failed to find wallpaper container in wallpaper host QML";
         return;
     }
 
@@ -170,7 +170,7 @@ void WallpaperApp::removeScreen(QScreen *screen)
 void WallpaperApp::setupWallpaperPlugin(WallpaperWindow *window, QQuickItem *wallpaperContainer)
 {
     if (!m_wallpaperPackage.isValid()) {
-        qWarning() << "Error loading the wallpaper, not a valid package";
+        sonicWarning() << "Error loading the wallpaper, not a valid package";
         return;
     }
 
@@ -185,14 +185,14 @@ void WallpaperApp::setupWallpaperPlugin(WallpaperWindow *window, QQuickItem *wal
     const QString pluginId = SonicLoginSettings::getInstance().wallpaperPluginId();
     KConfigGroup cfg = wallpaperGroup.group(pluginId);
 
-    qInfo() << "setupWallpaperPlugin: pluginId=" << pluginId << "hasWallpaperConfig=" << hasWallpaperConfig << "configFile=" << sharedConfig->name()
-            << "cfg group=" << cfg.name() << "cfg keys=" << cfg.keyList() << "cfg groupList=" << cfg.groupList();
+    sonicInfo() << "setupWallpaperPlugin: pluginId=" << pluginId << "hasWallpaperConfig=" << hasWallpaperConfig << "configFile=" << sharedConfig->name()
+                << "cfg group=" << cfg.name() << "cfg keys=" << cfg.keyList() << "cfg groupList=" << cfg.groupList();
 
     // Fall back to POTD if the current wallpaper plugin has no images configured
     if (!hasWallpaperConfig) {
         m_wallpaperPackage.setPath(QStringLiteral("org.kde.potd"));
         if (!m_wallpaperPackage.isValid()) {
-            qWarning() << "Error loading POTD wallpaper, falling back to black background";
+            sonicWarning() << "Error loading POTD wallpaper, falling back to black background";
             m_wallpaperPackage.setPath(pluginId);
         } else {
             xmlPath = m_wallpaperPackage.filePath(QByteArrayLiteral("config"), QStringLiteral("main.xml"));
@@ -226,13 +226,13 @@ void WallpaperApp::setupWallpaperPlugin(WallpaperWindow *window, QQuickItem *wal
     const QString configuredImage = cfg.group(QStringLiteral("General")).readEntry("Image", QString());
     const QUrl configuredImageUrl(configuredImage);
     const QFileInfo configuredImageInfo(configuredImageUrl.toLocalFile());
-    qInfo() << "setupWallpaperPlugin: mainscript=" << sourceUrl << "xmlPath=" << xmlPath << "Image entry=" << configuredImage
-            << "localPath=" << configuredImageUrl.toLocalFile() << "exists=" << configuredImageInfo.exists() << "isFile=" << configuredImageInfo.isFile()
-            << "isDir=" << configuredImageInfo.isDir() << "readable=" << configuredImageInfo.isReadable();
+    sonicInfo() << "setupWallpaperPlugin: mainscript=" << sourceUrl << "xmlPath=" << xmlPath << "Image entry=" << configuredImage
+                << "localPath=" << configuredImageUrl.toLocalFile() << "exists=" << configuredImageInfo.exists() << "isFile=" << configuredImageInfo.isFile()
+                << "isDir=" << configuredImageInfo.isDir() << "readable=" << configuredImageInfo.isReadable();
 
     auto *component = new QQmlComponent(window->engine().get(), sourceUrl, window);
     if (component->isError()) {
-        qWarning() << "Failed to load wallpaper component:" << component->errors();
+        sonicWarning() << "Failed to load wallpaper component:" << component->errors();
         return;
     }
 
@@ -241,17 +241,17 @@ void WallpaperApp::setupWallpaperPlugin(WallpaperWindow *window, QQuickItem *wal
     QObject *wallpaperObject = component->createWithInitialProperties(properties, window->rootContext());
     auto wallpaperItem = qobject_cast<QQuickItem *>(wallpaperObject);
     if (!wallpaperItem) {
-        qWarning() << "Failed to create wallpaper root object:" << component->errors();
+        sonicWarning() << "Failed to create wallpaper root object:" << component->errors();
         return;
     }
-    qInfo() << "setupWallpaperPlugin: wallpaper object created successfully"
-            << "class=" << wallpaperObject->metaObject()->className();
+    sonicInfo() << "setupWallpaperPlugin: wallpaper object created successfully"
+                << "class=" << wallpaperObject->metaObject()->className();
 
     wallpaperItem->setParentItem(wallpaperContainer);
     wallpaperItem->setWidth(wallpaperContainer->width());
     wallpaperItem->setHeight(wallpaperContainer->height());
-    qInfo() << "setupWallpaperPlugin: wallpaper item attached"
-            << "containerSize=" << wallpaperContainer->size() << "itemSize=" << wallpaperItem->size() << "visible=" << wallpaperItem->isVisible();
+    sonicInfo() << "setupWallpaperPlugin: wallpaper item attached"
+                << "containerSize=" << wallpaperContainer->size() << "itemSize=" << wallpaperItem->size() << "visible=" << wallpaperItem->isVisible();
     connect(wallpaperContainer, &QQuickItem::widthChanged, wallpaperItem, [wallpaperContainer, wallpaperItem]() {
         wallpaperItem->setWidth(wallpaperContainer->width());
     });

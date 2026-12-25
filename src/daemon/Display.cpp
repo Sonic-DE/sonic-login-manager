@@ -27,12 +27,12 @@
 #include "SocketServer.h"
 #include "XorgUserDisplayServer.h"
 
-#include <QDebug>
 #include <QFileInfo>
 #include <QLocalSocket>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
+#include <Sonic/Logging/Log>
 
 #include <grp.h>
 #include <pwd.h>
@@ -70,9 +70,9 @@ static void quitPlymouth()
         return;
     }
 
-    qInfo() << "Display: asking Plymouth to quit before the display server starts";
+    sonicInfo() << "Display: asking Plymouth to quit before the display server starts";
     if (!checkPlymouth(plymouth, QStringLiteral("quit"))) {
-        qWarning() << "Display: Plymouth didn't quit; the display server may fail to take the GPU";
+        sonicWarning() << "Display: Plymouth didn't quit; the display server may fail to take the GPU";
     }
 }
 
@@ -87,7 +87,7 @@ Display::Display(Seat *parent)
     if (seat()->canTTY()) {
         m_terminalId = seat()->availableVt();
     }
-    qDebug("Using VT %d", m_terminalId.tty());
+    sonicDebug().noquote() << QString::asprintf("Using VT %d", m_terminalId.tty());
 
     // respond to authentication requests
     m_auth->setVerbose(true);
@@ -153,8 +153,8 @@ void Display::setAutoLogin(const QString &user, const QString &session)
         m_autologinSession = Session::create(Session::WaylandSession, session);
     }
     if (!m_autologinSession.isValid()) {
-        qCritical() << "Unable to find autologin session entry" << session << "for user" << user << "on seat" << seat()->name()
-                    << "— falling back to the greeter";
+        sonicCritical() << "Unable to find autologin session entry" << session << "for user" << user << "on seat" << seat()->name()
+                        << "— falling back to the greeter";
     }
 }
 
@@ -168,7 +168,7 @@ bool Display::start()
         // A device may have appeared since construction or an earlier retry.
         m_terminalId = seat()->availableVt();
         if (!m_terminalId.isValid()) {
-            qWarning() << "Display::start: cannot reserve a VT for the greeter";
+            sonicWarning() << "Display::start: cannot reserve a VT for the greeter";
             return false;
         }
     }
@@ -202,7 +202,7 @@ void Display::startSocketServerAndGreeter()
     struct passwd *pw = getpwnam("soniclogin");
     if (pw) {
         if (chown(qPrintable(m_socketServer->socketAddress()), pw->pw_uid, pw->pw_gid) == -1) {
-            qWarning() << "Failed to change owner of the socket";
+            sonicWarning() << "Failed to change owner of the socket";
             return;
         }
     }
@@ -223,7 +223,7 @@ void Display::startSocketServerAndGreeter()
 
 bool Display::handleAutologinFailure()
 {
-    qWarning() << "Autologin failed!";
+    sonicWarning() << "Autologin failed!";
     m_auth->setAutologin(false);
     // For late autologin handling only the greeter needs to be started.
 
@@ -234,7 +234,7 @@ bool Display::handleAutologinFailure()
 void Display::displayServerStarted()
 {
     // log message
-    qDebug() << "Display server started.";
+    sonicDebug() << "Display server started.";
 
     startSocketServerAndGreeter();
 }
@@ -243,22 +243,22 @@ void Display::stop()
 {
     // check flag
     if (!m_started) {
-        qWarning() << "Display::stop() called but m_started=false, returning";
+        sonicWarning() << "Display::stop() called but m_started=false, returning";
         return;
     }
 
-    qWarning() << "Display::stop() CALLED - TRACE:"
-               << "auth_user=" << m_auth->user() << "auth_isGreeter=" << m_auth->isGreeter() << "greeter_running=" << m_greeter->isRunning();
+    sonicWarning() << "Display::stop() CALLED - TRACE:"
+                   << "auth_user=" << m_auth->user() << "auth_isGreeter=" << m_auth->isGreeter() << "greeter_running=" << m_greeter->isRunning();
 
     // stop the greeter
-    qWarning() << "Display::stop() stopping greeter";
+    sonicWarning() << "Display::stop() stopping greeter";
     m_greeter->stop();
 
-    qWarning() << "Display::stop() stopping auth";
+    sonicWarning() << "Display::stop() stopping auth";
     m_auth->stop();
 
     // stop socket server
-    qWarning() << "Display::stop() stopping socket server";
+    sonicWarning() << "Display::stop() stopping socket server";
     m_socketServer->stop();
 
     // reset flag before emitting stopped() so that a concurrent start()
@@ -266,7 +266,7 @@ void Display::stop()
     m_started = false;
 
     // emit signal
-    qWarning() << "Display::stop() emitting stopped()";
+    sonicWarning() << "Display::stop() emitting stopped()";
     emit stopped();
 }
 
@@ -277,29 +277,29 @@ void Display::login(QLocalSocket *socket, const QString &user, const QString &pa
     // the SONICLOGIN user has special privileges that skip password checking so that we can load the greeter
     // block ever trying to log in as the SONICLOGIN user
     if (user == QLatin1String("soniclogin")) {
-        qWarning() << "Display::login: Rejecting login for 'soniclogin' user";
+        sonicWarning() << "Display::login: Rejecting login for 'soniclogin' user";
         emit loginFailed(m_socket);
         return;
     }
 
     // authenticate
     if (!startAuth(user, password, session)) {
-        qWarning() << "Display::login: startAuth failed, notifying greeter with LoginFailed";
+        sonicWarning() << "Display::login: startAuth failed, notifying greeter with LoginFailed";
         if (m_socket) {
             emit loginFailed(m_socket);
             m_socket = nullptr;
         }
     } else {
-        qDebug() << "Display::login: startAuth started successfully for user" << user;
+        sonicDebug() << "Display::login: startAuth started successfully for user" << user;
     }
 }
 
 bool Display::startAuth(const QString &user, const QString &password, const Session &session)
 {
-    qDebug() << "start auth" << "user" << session.isValid() << session.exec();
+    sonicDebug() << "start auth" << "user" << session.isValid() << session.exec();
 
     if (m_auth->isActive()) {
-        qWarning() << "Display::startAuth: Existing authentication ongoing, aborting";
+        sonicWarning() << "Display::startAuth: Existing authentication ongoing, aborting";
         return false;
     }
 
@@ -307,16 +307,16 @@ bool Display::startAuth(const QString &user, const QString &password, const Sess
 
     // sanity check
     if (!session.isValid()) {
-        qCritical() << "Invalid session" << session.fileName();
+        sonicCritical() << "Invalid session" << session.fileName();
         return false;
     }
 
     if (session.xdgSessionType().isEmpty()) {
-        qCritical() << "Failed to find XDG session type for session" << session.fileName();
+        sonicCritical() << "Failed to find XDG session type for session" << session.fileName();
         return false;
     }
     if (session.exec().isEmpty()) {
-        qCritical() << "Failed to find command for session" << session.fileName();
+        sonicCritical() << "Failed to find command for session" << session.fileName();
         return false;
     }
 
@@ -330,9 +330,9 @@ bool Display::startAuth(const QString &user, const QString &password, const Sess
     m_sessionTerminalId = {};
     const bool canTTY = seat()->canTTY();
 
-    qDebug() << "Display::startAuth: VT allocation check:"
-             << "m_greeter->isRunning()" << m_greeter->isRunning() << "m_greeterWasStarted" << m_greeterWasStarted << "seat()->canTTY()" << canTTY
-             << "m_terminalId" << m_terminalId.tty();
+    sonicDebug() << "Display::startAuth: VT allocation check:"
+                 << "m_greeter->isRunning()" << m_greeter->isRunning() << "m_greeterWasStarted" << m_greeterWasStarted << "seat()->canTTY()" << canTTY
+                 << "m_terminalId" << m_terminalId.tty();
 
     if (canTTY && (m_greeter->isRunning() || m_greeterWasStarted)) {
         // Create a new VT when we need to have another compositor running.
@@ -340,24 +340,24 @@ bool Display::startAuth(const QString &user, const QString &password, const Sess
         // no longer running (e.g. it was killed by the OOM killer). In that case
         // the greeter's VT may still be locked and cannot be reused.
         m_sessionTerminalId = VirtualTerminal::setUpNewVt();
-        qDebug() << "Display::startAuth: setUpNewVt() returned VT" << m_sessionTerminalId.tty();
+        sonicDebug() << "Display::startAuth: setUpNewVt() returned VT" << m_sessionTerminalId.tty();
     } else {
         m_sessionTerminalId = {m_terminalId.tty(), m_terminalId.ttyFd().duplicate()};
         if (m_greeter->isRunning() || m_greeterWasStarted) {
-            qWarning() << "Display::startAuth: seat()->canTTY() is false, cannot allocate new VT";
+            sonicWarning() << "Display::startAuth: seat()->canTTY() is false, cannot allocate new VT";
         } else {
-            qDebug() << "Display::startAuth: greeter not running and was never started, reusing VT" << m_terminalId.tty();
+            sonicDebug() << "Display::startAuth: greeter not running and was never started, reusing VT" << m_terminalId.tty();
         }
     }
 
     if (canTTY && !m_sessionTerminalId.isValid()) {
-        qCritical() << "Display::startAuth: cannot reserve a VT for the session";
+        sonicCritical() << "Display::startAuth: cannot reserve a VT for the session";
         return false;
     }
 
     // some information
-    qDebug() << "Display::startAuth: Session" << m_sessionName << "selected, command:" << session.exec() << "for VT" << m_sessionTerminalId.tty()
-             << "type=" << session.xdgSessionType() << "reuseSessionId=" << m_reuseSessionId;
+    sonicDebug() << "Display::startAuth: Session" << m_sessionName << "selected, command:" << session.exec() << "for VT" << m_sessionTerminalId.tty()
+                 << "type=" << session.xdgSessionType() << "reuseSessionId=" << m_reuseSessionId;
 
     QProcessEnvironment env;
     env.insert(QStringLiteral("PATH"), mainConfig.Users.DefaultPath.get());
@@ -398,7 +398,7 @@ void Display::slotAuthenticationFinished(const QString &user, bool success)
     }
 
     if (success) {
-        qDebug() << "Authentication for user " << user << " successful";
+        sonicDebug() << "Authentication for user " << user << " successful";
 
         if (!m_reuseSessionId.isNull()) {
             seat()->activateSession(m_reuseSessionId);
@@ -408,7 +408,7 @@ void Display::slotAuthenticationFinished(const QString &user, bool success)
             emit loginSucceeded(m_socket);
         }
     } else if (m_socket) {
-        qDebug() << "Authentication for user " << user << " failed";
+        sonicDebug() << "Authentication for user " << user << " failed";
         emit loginFailed(m_socket);
     }
     m_socket = nullptr;
@@ -416,7 +416,7 @@ void Display::slotAuthenticationFinished(const QString &user, bool success)
 
 void Display::slotAuthInfo(const QString &message, Auth::Info info)
 {
-    qWarning() << "Authentication information:" << info << message;
+    sonicWarning() << "Authentication information:" << info << message;
 
     if (!m_socket) {
         return;
@@ -427,7 +427,7 @@ void Display::slotAuthInfo(const QString &message, Auth::Info info)
 
 void Display::slotAuthError(const QString &message, Auth::Error error)
 {
-    qWarning() << "Authentication error:" << error << message;
+    sonicWarning() << "Authentication error:" << error << message;
 
     if (!m_socket) {
         return;
@@ -443,7 +443,7 @@ void Display::slotHelperFinished(Auth::HelperExitStatus status)
 {
     const bool isGreeterBootstrapHelper = m_auth->isGreeter() && m_auth->user() == QLatin1String("soniclogin");
     if (isGreeterBootstrapHelper && status == Auth::HELPER_SUCCESS) {
-        qWarning() << "Display::slotHelperFinished: greeter bootstrap helper exited successfully; keeping display/socket server alive";
+        sonicWarning() << "Display::slotHelperFinished: greeter bootstrap helper exited successfully; keeping display/socket server alive";
         return;
     }
 
@@ -453,7 +453,7 @@ void Display::slotHelperFinished(Auth::HelperExitStatus status)
     // error happens (in this case we want to show the message from the
     // greeter
     if (status != Auth::HELPER_AUTH_ERROR) {
-        qWarning() << "Display::slotHelperFinished: invoking stop() because status != HELPER_AUTH_ERROR";
+        sonicWarning() << "Display::slotHelperFinished: invoking stop() because status != HELPER_AUTH_ERROR";
         stop();
     }
 }
@@ -472,12 +472,12 @@ void Display::slotRequestChanged()
 
 void Display::slotSessionStarted(bool success)
 {
-    qDebug() << "Session started" << success;
+    sonicDebug() << "Session started" << success;
     if (success) {
         // Stop the greeter after a short delay once the user session has started.
         // The delay gives the user session time to fully initialize before we
         // tear down the greeter's X server.
-        qDebug() << "slotSessionStarted: User session started, scheduling greeter stop in 5 seconds";
+        sonicDebug() << "slotSessionStarted: User session started, scheduling greeter stop in 5 seconds";
         QTimer::singleShot(5000, m_greeter, &Greeter::stop);
     }
 }

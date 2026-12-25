@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSocketNotifier>
+#include <Sonic/Logging/Log>
 
 #include "Configuration.h"
 #include "Constants.h"
@@ -57,25 +58,20 @@ void UserSession::onProcessFinished(int exitCode,
     // This is expected when Auth::stop() sends SIGTERM to terminate the helper.
     // Only log as "crashed" if the exit code suggests an abnormal condition.
     pid_t pid = processId();
-    qDebug() << "UserSession: process exited with signal"
-             << "pid=" << pid << "exitCode=" << exitCode
-             << "program=" << program() << "arguments=" << arguments()
-             << "state=" << state();
+    sonicDebug() << "UserSession: process exited with signal"
+                 << "pid=" << pid << "exitCode=" << exitCode << "program=" << program() << "arguments=" << arguments() << "state=" << state();
   }
   Q_EMIT finished(exitCode);
 }
 
 bool UserSession::start() {
   QProcessEnvironment env = processEnvironment();
-  qDebug() << "UserSession::start: DEBUG - entering start()";
-  qDebug() << "UserSession::start: DEBUG - XDG_SESSION_TYPE="
-           << env.value(QStringLiteral("XDG_SESSION_TYPE"));
-  qDebug() << "UserSession::start: DEBUG - XDG_SESSION_CLASS="
-           << env.value(QStringLiteral("XDG_SESSION_CLASS"));
-  qDebug() << "UserSession::start: DEBUG - m_path=" << m_path;
-  qDebug() << "UserSession::start: DEBUG - m_displayServerCmd="
-           << m_displayServerCmd;
-  qDebug() << "UserSession::start: DEBUG - SESSION_COMMAND=" << SESSION_COMMAND;
+  sonicDebug() << "UserSession::start: DEBUG - entering start()";
+  sonicDebug() << "UserSession::start: DEBUG - XDG_SESSION_TYPE=" << env.value(QStringLiteral("XDG_SESSION_TYPE"));
+  sonicDebug() << "UserSession::start: DEBUG - XDG_SESSION_CLASS=" << env.value(QStringLiteral("XDG_SESSION_CLASS"));
+  sonicDebug() << "UserSession::start: DEBUG - m_path=" << m_path;
+  sonicDebug() << "UserSession::start: DEBUG - m_displayServerCmd=" << m_displayServerCmd;
+  sonicDebug() << "UserSession::start: DEBUG - SESSION_COMMAND=" << SESSION_COMMAND;
 
   bool isWaylandGreeter = false;
 
@@ -88,34 +84,31 @@ bool UserSession::start() {
       command = QStringLiteral("%1 \"%2\"").arg(SESSION_COMMAND).arg(m_path);
     }
 
-    qInfo() << "Starting X11 session:" << m_displayServerCmd << command;
+    sonicInfo() << "Starting X11 session:" << m_displayServerCmd << command;
     if (m_displayServerCmd.isEmpty()) {
       auto args = QProcess::splitCommand(command);
       setProgram(args.takeFirst());
       setArguments(args);
-      qDebug() << "UserSession::start: DEBUG - starting directly with program="
-               << args.first();
+      sonicDebug() << "UserSession::start: DEBUG - starting directly with program=" << args.first();
     } else {
       QString helperPath = QStringLiteral(LIBEXEC_INSTALL_DIR
                                           "/soniclogin-helper-start-x11user");
       setProgram(helperPath);
       setArguments({m_displayServerCmd, command});
-      qDebug() << "UserSession::start: DEBUG - starting helper=" << helperPath
-               << "with args=" << m_displayServerCmd << command;
+      sonicDebug() << "UserSession::start: DEBUG - starting helper=" << helperPath << "with args=" << m_displayServerCmd << command;
     }
     QString homeDir = processEnvironment().value(QStringLiteral("HOME"));
     if (!homeDir.isEmpty()) {
       if (QDir(homeDir).exists()) {
         setWorkingDirectory(homeDir);
       } else {
-        qWarning() << "UserSession::start: HOME directory does not exist, "
-                      "keeping default working directory:"
-                   << homeDir;
+          sonicWarning() << "UserSession::start: HOME directory does not exist, "
+                            "keeping default working directory:"
+                         << homeDir;
       }
     }
     QProcess::start();
-    qDebug() << "UserSession::start: DEBUG - QProcess::start() called, state="
-             << state() << "error=" << error();
+    sonicDebug() << "UserSession::start: DEBUG - QProcess::start() called, state=" << state() << "error=" << error();
   } else if (env.value(QStringLiteral("XDG_SESSION_TYPE")) ==
              QLatin1String("wayland")) {
     if (env.value(QStringLiteral("XDG_SESSION_CLASS")) ==
@@ -124,12 +117,12 @@ bool UserSession::start() {
     }
     setProgram(WAYLAND_SESSION_COMMAND);
     setArguments(QStringList{m_path});
-    qInfo() << "Starting Wayland user session:" << program() << m_path;
+    sonicInfo() << "Starting Wayland user session:" << program() << m_path;
     QProcess::start();
     closeWriteChannel();
     closeReadChannel(QProcess::StandardOutput);
   } else {
-    qCritical() << "Unable to run user session: unknown session type";
+      sonicCritical() << "Unable to run user session: unknown session type";
   }
 
   const bool started = waitForStarted();
@@ -140,40 +133,35 @@ bool UserSession::start() {
     return true;
   }
 
-  qCritical() << "UserSession::start: session process failed to start! error:"
-              << error() << "-" << errorString();
+  sonicCritical() << "UserSession::start: session process failed to start! error:" << error() << "-" << errorString();
   return false;
 }
 
 void UserSession::stop() {
-  qWarning() << "UserSession::stop() CALLED - TRACE:"
-             << "program=" << program() << "pid=" << processId()
-             << "state=" << state() << "sessionClass="
-             << processEnvironment().value(QStringLiteral("XDG_SESSION_CLASS"))
-             << "sessionType="
-             << processEnvironment().value(QStringLiteral("XDG_SESSION_TYPE"))
-             << "user=" << processEnvironment().value(QStringLiteral("USER"));
-  if (state() != QProcess::NotRunning) {
-    terminate();
-    const bool isGreeter =
-        processEnvironment().value(QStringLiteral("XDG_SESSION_CLASS")) ==
-        QLatin1String("greeter");
+    sonicWarning() << "UserSession::stop() CALLED - TRACE:"
+                   << "program=" << program() << "pid=" << processId() << "state=" << state()
+                   << "sessionClass=" << processEnvironment().value(QStringLiteral("XDG_SESSION_CLASS"))
+                   << "sessionType=" << processEnvironment().value(QStringLiteral("XDG_SESSION_TYPE"))
+                   << "user=" << processEnvironment().value(QStringLiteral("USER"));
+    if (state() != QProcess::NotRunning) {
+        terminate();
+        const bool isGreeter = processEnvironment().value(QStringLiteral("XDG_SESSION_CLASS")) == QLatin1String("greeter");
 
-    // Wait longer for a session than a greeter
-    if (!waitForFinished(isGreeter ? 5000 : 60000)) {
-      qWarning() << "UserSession::stop() process did not finish in time, "
-                    "sending SIGKILL to pid"
-                 << processId();
-      kill();
-      if (!waitForFinished(5000)) {
-        qWarning() << "Could not fully finish the process" << program();
-      }
+        // Wait longer for a session than a greeter
+        if (!waitForFinished(isGreeter ? 5000 : 60000)) {
+            sonicWarning() << "UserSession::stop() process did not finish in time, "
+                              "sending SIGKILL to pid"
+                           << processId();
+            kill();
+            if (!waitForFinished(5000)) {
+                sonicWarning() << "Could not fully finish the process" << program();
+            }
+        }
+    } else {
+        sonicWarning() << "UserSession::stop() process not running, emitting "
+                          "finished(HELPER_OTHER_ERROR)";
+        Q_EMIT finished(Auth::HELPER_OTHER_ERROR);
     }
-  } else {
-    qWarning() << "UserSession::stop() process not running, emitting "
-                  "finished(HELPER_OTHER_ERROR)";
-    Q_EMIT finished(Auth::HELPER_OTHER_ERROR);
-  }
 }
 
 QString UserSession::displayServerCommand() const { return m_displayServerCmd; }
@@ -196,10 +184,12 @@ void UserSession::childModifier() {
 
   // set this process as session leader first
   if (setsid() < 0) {
-    qCritical("Failed to set pid %lld as leader of the new session and process "
-              "group: %s",
-              QCoreApplication::applicationPid(), strerror(errno));
-    _exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical().noquote() << QString::asprintf(
+          "Failed to set pid %lld as leader of the new session and process "
+          "group: %s",
+          QCoreApplication::applicationPid(),
+          strerror(errno));
+      _exit(Auth::HELPER_OTHER_ERROR);
   }
 
   // open VT and get the fd
@@ -214,10 +204,10 @@ void UserSession::childModifier() {
       dup2(vtFd, STDIN_FILENO);
       ::close(vtFd);
     } else {
-      qWarning() << "Failed to open" << ttyString << ":" << strerror(errno);
-      int stdinFd = ::open("/dev/null", O_RDWR);
-      dup2(stdinFd, STDIN_FILENO);
-      ::close(stdinFd);
+        sonicWarning() << "Failed to open" << ttyString << ":" << strerror(errno);
+        int stdinFd = ::open("/dev/null", O_RDWR);
+        dup2(stdinFd, STDIN_FILENO);
+        ::close(stdinFd);
     }
   } else {
     int stdinFd = ::open("/dev/null", O_RDWR);
@@ -232,16 +222,15 @@ void UserSession::childModifier() {
 #ifdef Q_OS_LINUX
   // enter Linux namespaces
   for (const QString &ns : mainConfig.Namespaces.get()) {
-    qInfo() << "Entering namespace" << ns;
-    int fd = ::open(qPrintable(ns), O_RDONLY);
-    if (fd < 0) {
-      qCritical("open(%s) failed: %s", qPrintable(ns), strerror(errno));
-      exit(Auth::HELPER_OTHER_ERROR);
-    }
+      sonicInfo() << "Entering namespace" << ns;
+      int fd = ::open(qPrintable(ns), O_RDONLY);
+      if (fd < 0) {
+          sonicCritical().noquote() << QString::asprintf("open(%s) failed: %s", qPrintable(ns), strerror(errno));
+          exit(Auth::HELPER_OTHER_ERROR);
+      }
     if (setns(fd, 0) != 0) {
-      qCritical("setns(open(%s), 0) failed: %s", qPrintable(ns),
-                strerror(errno));
-      exit(Auth::HELPER_OTHER_ERROR);
+        sonicCritical().noquote() << QString::asprintf("setns(open(%s), 0) failed: %s", qPrintable(ns), strerror(errno));
+        exit(Auth::HELPER_OTHER_ERROR);
     }
     ::close(fd);
   }
@@ -259,16 +248,15 @@ void UserSession::childModifier() {
   QScopedPointer<char, QScopedPointerPodDeleter> buffer(
       static_cast<char *>(malloc(bufsize)));
   if (buffer.isNull()) {
-    qCritical() << "Could not allocate buffer of size" << bufsize;
-    exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical() << "Could not allocate buffer of size" << bufsize;
+      exit(Auth::HELPER_OTHER_ERROR);
   }
   int err = getpwnam_r(username.constData(), &pw, buffer.data(), bufsize, &rpw);
   if (rpw == NULL) {
     if (err == 0) {
-      qCritical() << "getpwnam_r(" << username << ") username not found!";
+        sonicCritical() << "getpwnam_r(" << username << ") username not found!";
     } else {
-      qCritical() << "getpwnam_r(" << username
-                  << ") failed with error: " << strerror(err);
+        sonicCritical() << "getpwnam_r(" << username << ") failed with error: " << strerror(err);
     }
     exit(Auth::HELPER_OTHER_ERROR);
   }
@@ -276,14 +264,13 @@ void UserSession::childModifier() {
 #if defined(Q_OS_FREEBSD)
   // execve() uses the environment prepared in Backend::openSession()
   if (setusercontext(NULL, &pw, pw.pw_uid, LOGIN_SETALL) != 0) {
-    qCritical() << "setusercontext(NULL, *, " << pw.pw_uid
-                << ", LOGIN_SETALL) failed for user: " << username;
-    exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical() << "setusercontext(NULL, *, " << pw.pw_uid << ", LOGIN_SETALL) failed for user: " << username;
+      exit(Auth::HELPER_OTHER_ERROR);
   }
 #else
   if (setgid(pw.pw_gid) != 0) {
-    qCritical() << "setgid(" << pw.pw_gid << ") failed for user: " << username;
-    exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical() << "setgid(" << pw.pw_gid << ") failed for user: " << username;
+      exit(Auth::HELPER_OTHER_ERROR);
   }
 
   // fetch ambient groups from PAM's environment;
@@ -293,9 +280,9 @@ void UserSession::childModifier() {
   if (n_pam_groups > 0) {
     pam_groups = new gid_t[n_pam_groups];
     if ((n_pam_groups = getgroups(n_pam_groups, pam_groups)) == -1) {
-      qCritical() << "getgroups() failed to fetch supplemental"
-                  << "PAM groups for user:" << username;
-      exit(Auth::HELPER_OTHER_ERROR);
+        sonicCritical() << "getgroups() failed to fetch supplemental"
+                        << "PAM groups for user:" << username;
+        exit(Auth::HELPER_OTHER_ERROR);
     }
   } else {
     n_pam_groups = 0;
@@ -308,9 +295,8 @@ void UserSession::childModifier() {
     user_groups = new gid_t[n_user_groups];
     if ((n_user_groups = getgrouplist(pw.pw_name, pw.pw_gid, user_groups,
                                       &n_user_groups)) == -1) {
-      qCritical() << "getgrouplist(" << pw.pw_name << ", " << pw.pw_gid
-                  << ") failed";
-      exit(Auth::HELPER_OTHER_ERROR);
+        sonicCritical() << "getgrouplist(" << pw.pw_name << ", " << pw.pw_gid << ") failed";
+        exit(Auth::HELPER_OTHER_ERROR);
     }
   }
 
@@ -325,8 +311,8 @@ void UserSession::childModifier() {
 
     // setgroups(2) handles duplicate groups
     if (setgroups(n_groups, groups) != 0) {
-      qCritical() << "setgroups() failed for user: " << username;
-      exit(Auth::HELPER_OTHER_ERROR);
+        sonicCritical() << "setgroups() failed for user: " << username;
+        exit(Auth::HELPER_OTHER_ERROR);
     }
     delete[] groups;
   }
@@ -348,46 +334,44 @@ void UserSession::childModifier() {
       if (capset(&capHeader, capData) == 0) {
         if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SYS_TTY_CONFIG, 0,
                   0) < 0) {
-          qWarning() << "UserSession::childModifier: Failed to set "
-                        "CAP_SYS_TTY_CONFIG ambient capability:"
-                     << strerror(errno);
+            sonicWarning() << "UserSession::childModifier: Failed to set "
+                              "CAP_SYS_TTY_CONFIG ambient capability:"
+                           << strerror(errno);
         } else {
-          qInfo() << "UserSession::childModifier: Set CAP_SYS_TTY_CONFIG as "
-                     "ambient capability";
+            sonicInfo() << "UserSession::childModifier: Set CAP_SYS_TTY_CONFIG as "
+                           "ambient capability";
         }
         if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SETPCAP, 0, 0) <
             0) {
-          qWarning() << "UserSession::childModifier: Failed to set CAP_SETPCAP "
-                        "ambient capability:"
-                     << strerror(errno);
+            sonicWarning() << "UserSession::childModifier: Failed to set CAP_SETPCAP "
+                              "ambient capability:"
+                           << strerror(errno);
         } else {
-          qInfo() << "UserSession::childModifier: Set CAP_SETPCAP as ambient "
-                     "capability";
+            sonicInfo() << "UserSession::childModifier: Set CAP_SETPCAP as ambient "
+                           "capability";
         }
         // Prevent setuid() from dropping ambient capabilities
         if (prctl(PR_SET_SECUREBITS, SECBIT_NO_SETUID_FIXUP) < 0) {
-          qWarning() << "UserSession::childModifier: Failed to set "
-                        "SECBIT_NO_SETUID_FIXUP:"
-                     << strerror(errno);
+            sonicWarning() << "UserSession::childModifier: Failed to set "
+                              "SECBIT_NO_SETUID_FIXUP:"
+                           << strerror(errno);
         }
       } else {
-        qWarning() << "UserSession::childModifier: Failed to add capabilities "
-                      "to inheritable set:"
-                   << strerror(errno);
+          sonicWarning() << "UserSession::childModifier: Failed to add capabilities "
+                            "to inheritable set:"
+                         << strerror(errno);
       }
     } else {
-      qWarning() << "UserSession::childModifier: capget failed:"
-                 << strerror(errno);
+        sonicWarning() << "UserSession::childModifier: capget failed:" << strerror(errno);
     }
   }
 #endif
 
   if (setuid(pw.pw_uid) != 0) {
-    qCritical() << "setuid(" << pw.pw_uid << ") failed for user: " << username;
-    exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical() << "setuid(" << pw.pw_uid << ") failed for user: " << username;
+      exit(Auth::HELPER_OTHER_ERROR);
   }
-  qInfo() << "UserSession::childModifier: setuid complete, uid=" << getuid()
-          << "gid=" << getgid() << "euid=" << geteuid();
+  sonicInfo() << "UserSession::childModifier: setuid complete, uid=" << getuid() << "gid=" << getgid() << "euid=" << geteuid();
 
 #ifdef Q_OS_LINUX
   if (Logind::isAvailable() && Logind::isELogind()) {
@@ -395,22 +379,22 @@ void UserSession::childModifier() {
         prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SYS_TTY_CONFIG, 0, 0);
     int a_pcap =
         prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SETPCAP, 0, 0);
-    qInfo() << "UserSession::childModifier: AFTER setuid ambient "
-               "CAP_SYS_TTY_CONFIG="
-            << a_tty << "CAP_SETPCAP=" << a_pcap;
+    sonicInfo() << "UserSession::childModifier: AFTER setuid ambient "
+                   "CAP_SYS_TTY_CONFIG="
+                << a_tty << "CAP_SETPCAP=" << a_pcap;
   }
 #endif
 
   if (chdir(pw.pw_dir) != 0) {
-    qCritical() << "chdir(" << pw.pw_dir << ") failed for user: " << username;
-    qCritical() << "verify directory exist and has sufficient permissions";
-    exit(Auth::HELPER_OTHER_ERROR);
+      sonicCritical() << "chdir(" << pw.pw_dir << ") failed for user: " << username;
+      sonicCritical() << "verify directory exist and has sufficient permissions";
+      exit(Auth::HELPER_OTHER_ERROR);
   }
 #endif
 
   // Create the Xorg log directory as the session user before starting Xorg.
   if (x11Session && !QDir(QString::fromLocal8Bit(pw.pw_dir)).mkpath(QStringLiteral(".local/state"))) {
-      qCritical() << "Could not create Xorg log directory under" << pw.pw_dir;
+      sonicCritical() << "Could not create Xorg log directory under" << pw.pw_dir;
       _exit(Auth::HELPER_DISPLAYSERVER_ERROR);
   }
 
@@ -437,7 +421,7 @@ void UserSession::childModifier() {
       dup2(fd, STDERR_FILENO);
       ::close(fd);
     } else {
-      qWarning() << "Could not open stderr to" << sessionLog;
+        sonicWarning() << "Could not open stderr to" << sessionLog;
     }
 
     // redirect any stdout to /dev/null
@@ -446,7 +430,7 @@ void UserSession::childModifier() {
       dup2(fd, STDOUT_FILENO);
       ::close(fd);
     } else {
-      qWarning() << "Could not redirect stdout";
+        sonicWarning() << "Could not redirect stdout";
     }
   }
 }

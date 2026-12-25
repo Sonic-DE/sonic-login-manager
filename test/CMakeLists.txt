@@ -1,5 +1,10 @@
 set(QT_USE_QTTEST TRUE)
 
+# Default component for test programs that compile logging sources without their own.
+add_library(soniclogin_tests_logging STATIC sonic_logging_component.cpp)
+target_link_libraries(soniclogin_tests_logging PUBLIC Sonic::Logging)
+link_libraries(soniclogin_tests_logging)
+
 add_executable(DaemonRequestTest DaemonRequestTest.cpp ../src/frontend/kcm/daemonrequest.cpp)
 target_include_directories(DaemonRequestTest PRIVATE ../src/frontend/kcm ../src/common)
 target_link_libraries(DaemonRequestTest PRIVATE Qt6::Network Qt6::Test Qt6::Concurrent KF6::I18n Sonic::Ipc)
@@ -127,9 +132,7 @@ set(CURSOR_STARTUP_STATE_DIR "${CMAKE_CURRENT_BINARY_DIR}/cursor-startup-state")
 set(CURSOR_STARTUP_BIN_DIR "${CMAKE_CURRENT_BINARY_DIR}/cursor-startup-bin")
 find_package(Qt6GuiPrivate REQUIRED)
 configure_file(cursor-startup/Constants.h.in cursor-startup/Constants.h @ONLY)
-ecm_qt_declare_logging_category(cursor_startup_sources HEADER debug.h
-    IDENTIFIER PLASMA_STARTUP CATEGORY_NAME org.kde.startup DEFAULT_SEVERITY Debug)
-add_executable(CursorStartupHelper ../src/frontend/startkde/start-soniclogin.cpp ${cursor_startup_sources})
+add_executable(CursorStartupHelper ../src/frontend/startkde/start-soniclogin.cpp)
 get_target_property(cursor_startup_libraries start-soniclogin-x11 LINK_LIBRARIES)
 target_link_libraries(CursorStartupHelper PRIVATE ${cursor_startup_libraries})
 target_include_directories(CursorStartupHelper BEFORE PRIVATE

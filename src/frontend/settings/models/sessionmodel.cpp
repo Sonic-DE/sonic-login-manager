@@ -11,6 +11,8 @@
 #include <KDesktopFile>
 #include <KLocalizedString>
 
+#include <Sonic/Logging/Log>
+
 #include "sessionmodel.h"
 
 SessionModel::SessionModel(QObject *parent)
@@ -218,7 +220,7 @@ QStringList SessionModel::getSessionsPaths(const QStringList &sessionsDirs) cons
 
 Session SessionModel::getSession(const QString path, const Session::Type type) const
 {
-    qDebug().nospace() << "Reading session (" << type << ") from " << path;
+    sonicDebug().nospace() << "Reading session (" << type << ") from " << path;
 
     KDesktopFile desktop(path);
     return Session(type, path, desktop.readName(), desktop.readComment());

@@ -94,7 +94,7 @@ private:
     void createWindowForScreen(QScreen *screen)
     {
         if (screen->geometry().isNull()) {
-            qWarning() << "createWindowForScreen: Screen" << screen->name() << "has null geometry, deferring.";
+            sonicWarning() << "createWindowForScreen: Screen" << screen->name() << "has null geometry, deferring.";
             connect(screen, &QScreen::geometryChanged, this, [this, screen]() {
                 if (!screen->geometry().isNull()) {
                     QObject::disconnect(sender());
@@ -182,8 +182,8 @@ int main(int argc, char *argv[])
 {
     // Logs to ~/.local/state/sonic/soniclogin-greeter.log, rotated on every run.
     Sonic::Logging::install({.rotateOnStartup = true});
-    qInfo() << "Greeter main: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
-    qDebug() << "Greeter main: Starting...";
+    sonicInfo() << "Greeter main: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
+    sonicDebug() << "Greeter main: Starting...";
 
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("sonic_login"));
 
@@ -214,7 +214,7 @@ int main(int argc, char *argv[])
         // Scheme values are defaults; explicit desktop/user entries win.
         appearance->addConfigSources({schemeFile});
     } else {
-        qWarning() << "Selected color scheme was not found:" << scheme;
+        sonicWarning() << "Selected color scheme was not found:" << scheme;
     }
     app.setProperty("KDE_COLOR_SCHEME_PATH", configPath);
     QGuiApplication::setPalette(KColorScheme::createApplicationPalette(appearance));
@@ -226,9 +226,9 @@ int main(int argc, char *argv[])
     QObject::connect(&signalHandler, &SONICLOGIN::SignalHandler::sigtermReceived, &app, [] {
         pid_t ppid = getppid();
         QString parentName = SONICLOGIN::getProcessNameByPid(ppid);
-        qWarning() << "Greeter: Received SIGTERM - diagnostic information:"
-                   << "parentProcess(PPID)=" << ppid << "=" << parentName << "screens=" << QGuiApplication::screens().size()
-                   << "testMode=" << LoginGreeter::testModeEnabled() << "sonicloginSocket=" << qEnvironmentVariable("SONICLOGIN_SOCKET");
+        sonicWarning() << "Greeter: Received SIGTERM - diagnostic information:"
+                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "screens=" << QGuiApplication::screens().size()
+                       << "testMode=" << LoginGreeter::testModeEnabled() << "sonicloginSocket=" << qEnvironmentVariable("SONICLOGIN_SOCKET");
         QGuiApplication::instance()->exit(0);
     });
     signalHandler.addCustomSignal(SIGQUIT);
@@ -236,9 +236,9 @@ int main(int argc, char *argv[])
         if (signal == SIGQUIT) {
             pid_t ppid = getppid();
             QString parentName = SONICLOGIN::getProcessNameByPid(ppid);
-            qWarning() << "Greeter: Received SIGQUIT (signal 3) - diagnostic information:"
-                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "screens=" << QGuiApplication::screens().size()
-                       << "testMode=" << LoginGreeter::testModeEnabled() << "sonicloginSocket=" << qEnvironmentVariable("SONICLOGIN_SOCKET");
+            sonicWarning() << "Greeter: Received SIGQUIT (signal 3) - diagnostic information:"
+                           << "parentProcess(PPID)=" << ppid << "=" << parentName << "screens=" << QGuiApplication::screens().size()
+                           << "testMode=" << LoginGreeter::testModeEnabled() << "sonicloginSocket=" << qEnvironmentVariable("SONICLOGIN_SOCKET");
             QGuiApplication::instance()->exit(0);
         }
     });
@@ -251,7 +251,7 @@ int main(int argc, char *argv[])
     QQuickWindow::setDefaultAlphaBuffer(true);
     SONICLOGIN::GreeterProxy *authenticator = nullptr;
     if (LoginGreeter::testModeEnabled()) {
-        qDebug() << "Greeter main: Test mode enabled, using MockGreeterProxy";
+        sonicDebug() << "Greeter main: Test mode enabled, using MockGreeterProxy";
         qmlRegisterSingletonInstance("org.kde.sonic.login", 0, 1, "Authenticator", new MockGreeterProxy);
     } else {
         authenticator = new SONICLOGIN::GreeterProxy();

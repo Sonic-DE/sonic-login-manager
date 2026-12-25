@@ -24,6 +24,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QtGui/qguiapplication_platform.h>
+#include <Sonic/Logging/Log>
 
 #include <xcb/shape.h>
 
@@ -330,9 +331,9 @@ private Q_SLOTS:
             return !keyboard.isNull() && paletteMatches && redPixels > 100 && bluePixels > 100 && selectedGlobe;
         };
         const bool themed = QTest::qWaitFor(themedKeyboard, QDeadlineTimer(5000));
-        qInfo() << "Keyboard image" << keyboard.size();
-        qInfo() << "Keyboard background/key/text pixels" << backgroundPixels << keyPixels << textPixels;
-        qInfo() << "Selected globe red/blue pixels" << redPixels << bluePixels << "alternate set" << customized;
+        sonicInfo() << "Keyboard image" << keyboard.size();
+        sonicInfo() << "Keyboard background/key/text pixels" << backgroundPixels << keyPixels << textPixels;
+        sonicInfo() << "Selected globe red/blue pixels" << redPixels << bluePixels << "alternate set" << customized;
         if (!keyboard.isNull()) {
             QVERIFY(keyboard.save(keyboardScreenshot));
         }

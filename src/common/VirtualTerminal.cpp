@@ -14,7 +14,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  ***************************************************************************/
 
-#include <QDebug>
+#include <Sonic/Logging/Log>
 
 #include "VirtualTerminal.h"
 
@@ -75,7 +75,7 @@ int getVtActive(int fd)
 {
     int vtActive = 0;
     if (ioctl(fd, VT_GETACTIVE, &vtActive) < 0) {
-        qCritical() << "Failed to get current VT:" << strerror(errno);
+        sonicCritical() << "Failed to get current VT:" << strerror(errno);
         return -1;
     }
     return vtActive;
@@ -92,7 +92,7 @@ int getVtActive(int fd)
 {
     vt_stat vtState{};
     if (ioctl(fd, VT_GETSTATE, &vtState) < 0) {
-        qCritical() << "Failed to get current VT:" << strerror(errno);
+        sonicCritical() << "Failed to get current VT:" << strerror(errno);
         return -1;
     }
     return vtState.v_active;
@@ -124,7 +124,7 @@ static bool handleVtSwitches(int fd)
     setModeRequest.acqsig = ACQUIRE_DISPLAY_SIGNAL;
 
     if (ioctl(fd, VT_SETMODE, &setModeRequest) < 0) {
-        qDebug() << "Failed to manage VT manually:" << strerror(errno);
+        sonicDebug() << "Failed to manage VT manually:" << strerror(errno);
         ok = false;
     }
 
@@ -142,7 +142,7 @@ static void fixVtMode(int fd, bool vt_auto)
     bool ok = true;
 
     if (ioctl(fd, VT_GETMODE, &getmodeReply) < 0) {
-        qWarning() << "Failed to query VT mode:" << strerror(errno);
+        sonicWarning() << "Failed to query VT mode:" << strerror(errno);
         ok = false;
     }
 
@@ -151,7 +151,7 @@ static void fixVtMode(int fd, bool vt_auto)
     }
 
     if (ioctl(fd, KDGETMODE, &kernelDisplayMode) < 0) {
-        qWarning() << "Failed to query kernel display mode:" << strerror(errno);
+        sonicWarning() << "Failed to query kernel display mode:" << strerror(errno);
         ok = false;
     }
 
@@ -165,7 +165,7 @@ static void fixVtMode(int fd, bool vt_auto)
         // process which could send the VT_RELDISP 1 ioctl to release the vt.
         // Switch to KD_TEXT and let the kernel switch vts automatically
         if (ioctl(fd, KDSETMODE, KD_TEXT) < 0) {
-            qWarning("Failed to set text mode for current VT: %s", strerror(errno));
+            sonicWarning().noquote() << QString::asprintf("Failed to set text mode for current VT: %s", strerror(errno));
             ok = false;
         }
     } else {
@@ -174,14 +174,14 @@ static void fixVtMode(int fd, bool vt_auto)
     }
 out:
     if (!ok) {
-        qCritical() << "Failed to set up VT mode";
+        sonicCritical() << "Failed to set up VT mode";
         return;
     }
 
     if (modeFixed) {
-        qDebug() << "VT mode fixed";
+        sonicDebug() << "VT mode fixed";
     } else {
-        qDebug() << "VT mode didn't need to be fixed";
+        sonicDebug() << "VT mode didn't need to be fixed";
     }
 }
 #endif // Q_OS_FREEBSD
@@ -190,7 +190,7 @@ int currentVt()
 {
     int fd = open(defaultVtPath, O_RDWR | O_NOCTTY);
     if (fd < 0) {
-        qCritical() << "Failed to open VT master:" << strerror(errno);
+        sonicCritical() << "Failed to open VT master:" << strerror(errno);
         return -1;
     }
     auto closeFd = qScopeGuard([fd] {
@@ -208,7 +208,7 @@ Terminal openVt(int vt)
     const QString ttyPath = path(vt);
     const int fd = open(qPrintable(ttyPath), O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
-        qWarning() << "Failed to open" << ttyPath << ':' << strerror(errno);
+        sonicWarning() << "Failed to open" << ttyPath << ':' << strerror(errno);
         return {};
     }
     return {vt, FileDescriptor(fd)};
@@ -219,7 +219,7 @@ Terminal setUpNewVt()
     // open VT master
     int fd = open(defaultVtPath, O_RDWR | O_NOCTTY | O_CLOEXEC);
     if (fd < 0) {
-        qCritical() << "Failed to open VT master:" << strerror(errno);
+        sonicCritical() << "Failed to open VT master:" << strerror(errno);
         return {};
     }
     auto closeFd = qScopeGuard([fd] {
@@ -228,11 +228,11 @@ Terminal setUpNewVt()
 
     int vt = 0;
     if (ioctl(fd, VT_OPENQRY, &vt) < 0) {
-        qCritical() << "Failed to find a new VT:" << strerror(errno);
+        sonicCritical() << "Failed to find a new VT:" << strerror(errno);
         return {};
     }
 
-    qDebug() << "VT_OPENQRY returned vt=" << vt;
+    sonicDebug() << "VT_OPENQRY returned vt=" << vt;
 
 #ifdef __FreeBSD__
     // On FreeBSD, VT_OPENQRY may return a VT that appears available but is
@@ -244,31 +244,31 @@ Terminal setUpNewVt()
     // VT8 (ttyv7) or VT9 (ttyv8) are commonly used for X sessions.
     {
         int vtActive = getVtActive(fd);
-        qWarning() << "FreeBSD: VT_OPENQRY returned" << vt << ", active VT is" << vtActive;
+        sonicWarning() << "FreeBSD: VT_OPENQRY returned" << vt << ", active VT is" << vtActive;
 
         // First, check if the VT_OPENQRY result is actually usable
         if (vt > 0 && vt != vtActive) {
             auto terminal = openVt(vt);
             if (terminal.isValid()) {
-                qWarning() << "FreeBSD: VT_OPENQRY result" << vt << "is available, using it";
+                sonicWarning() << "FreeBSD: VT_OPENQRY result" << vt << "is available, using it";
                 return terminal;
             }
-            qWarning() << "FreeBSD: VT_OPENQRY result" << vt << "is not actually available, searching for alternative";
+            sonicWarning() << "FreeBSD: VT_OPENQRY result" << vt << "is not actually available, searching for alternative";
         }
 
         // Last resort: scan VTs 3-12, skipping active VT
-        qWarning() << "FreeBSD: preferred VT not available, scanning for any available VT";
+        sonicWarning() << "FreeBSD: preferred VT not available, scanning for any available VT";
         for (int tryVt = 3; tryVt <= 12; tryVt++) {
             if (tryVt == vtActive) {
                 continue;
             }
             auto terminal = openVt(tryVt);
             if (terminal.isValid()) {
-                qWarning() << "FreeBSD: found available VT:" << tryVt;
+                sonicWarning() << "FreeBSD: found available VT:" << tryVt;
                 return terminal;
             }
         }
-        qCritical() << "FreeBSD: no available VT found - all VTs appear to be in use";
+        sonicCritical() << "FreeBSD: no available VT found - all VTs appear to be in use";
         return openVt(vtActive);
     }
 #endif
@@ -276,20 +276,20 @@ Terminal setUpNewVt()
     // VT_OPENQRY returned an invalid VT number (non-FreeBSD path)
     if (vt <= 0) {
         int vtActive = getVtActive(fd);
-        qWarning() << "VT_OPENQRY returned" << vt << "(invalid), fall back to active VT" << vtActive;
+        sonicWarning() << "VT_OPENQRY returned" << vt << "(invalid), fall back to active VT" << vtActive;
         return openVt(vtActive);
     }
 
     Terminal terminal = openVt(vt);
     if (!terminal.isValid()) {
-        qCritical() << "Failed to open a new VT";
+        sonicCritical() << "Failed to open a new VT";
     }
     return terminal;
 }
 
 void jumpToVt(int vt, bool vt_auto)
 {
-    qDebug() << "Jumping to VT" << vt;
+    sonicDebug() << "Jumping to VT" << vt;
 
 #ifdef __FreeBSD__
     // On FreeBSD, simply opening the target VT device causes the kernel to
@@ -298,10 +298,10 @@ void jumpToVt(int vt, bool vt_auto)
     QString ttyString = path(vt);
     int vtFd = open(qPrintable(ttyString), O_RDWR | O_NOCTTY);
     if (vtFd >= 0) {
-        qDebug() << "Successfully switched to VT" << vt << "by opening" << ttyString;
+        sonicDebug() << "Successfully switched to VT" << vt << "by opening" << ttyString;
         close(vtFd);
     } else {
-        qWarning("Failed to open %s for VT switching: %s", qPrintable(ttyString), strerror(errno));
+        sonicWarning().noquote() << QString::asprintf("Failed to open %s for VT switching: %s", qPrintable(ttyString), strerror(errno));
     }
 #else
     int fd;
@@ -316,12 +316,12 @@ void jumpToVt(int vt, bool vt_auto)
         // Clear VT
         static const char *clearEscapeSequence = "\33[H\33[2J";
         if (write(vtFd, clearEscapeSequence, sizeof(clearEscapeSequence)) == -1) {
-            qWarning("Failed to clear VT %d: %s", vt, strerror(errno));
+            sonicWarning().noquote() << QString::asprintf("Failed to clear VT %d: %s", vt, strerror(errno));
         }
 
         // set graphics mode to prevent flickering
         if (ioctl(fd, KDSETMODE, KD_GRAPHICS) < 0) {
-            qWarning("Failed to set graphics mode for VT %d: %s", vt, strerror(errno));
+            sonicWarning().noquote() << QString::asprintf("Failed to set graphics mode for VT %d: %s", vt, strerror(errno));
         }
 
         // it's possible that the current VT was left in a broken
@@ -330,8 +330,8 @@ void jumpToVt(int vt, bool vt_auto)
         // will make VT_ACTIVATE work without hanging VT_WAITACTIVE
         fixVtMode(activeVtFd, vt_auto);
     } else {
-        qWarning("Failed to open %s: %s", qPrintable(ttyString), strerror(errno));
-        qDebug("Using %s instead of %s!", defaultVtPath, qPrintable(ttyString));
+        sonicWarning().noquote() << QString::asprintf("Failed to open %s: %s", qPrintable(ttyString), strerror(errno));
+        sonicDebug().noquote() << QString::asprintf("Using %s instead of %s!", defaultVtPath, qPrintable(ttyString));
         fd = activeVtFd;
     }
 
@@ -350,12 +350,12 @@ void jumpToVt(int vt, bool vt_auto)
                 continue;
             }
 
-            qWarning("Couldn't initiate jump to VT %d: %s", vt, strerror(errno));
+            sonicWarning().noquote() << QString::asprintf("Couldn't initiate jump to VT %d: %s", vt, strerror(errno));
             break;
         }
 
         if (ioctl(fd, VT_WAITACTIVE, vt) < 0 && errno != EINTR) {
-            qWarning("Couldn't finalize jump to VT %d: %s", vt, strerror(errno));
+            sonicWarning().noquote() << QString::asprintf("Couldn't finalize jump to VT %d: %s", vt, strerror(errno));
         }
 
     } while (errno == EINTR);

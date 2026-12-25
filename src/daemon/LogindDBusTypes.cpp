@@ -18,7 +18,7 @@
 
 #include <QDBusMetaType>
 
-#include <QDebug>
+#include <Sonic/Logging/Log>
 
 #include <Sonic/InitInfo/InitInfo>
 
@@ -62,7 +62,7 @@ LogindPathInternal::LogindPathInternal()
     qDBusRegisterMetaType<UserInfoList>();
 
     const Sonic::InitInfo::SeatManager seatManager = Sonic::InitInfo::seatManager();
-    qDebug() << "Seat manager:" << Sonic::InitInfo::name(seatManager);
+    sonicDebug() << "Seat manager:" << Sonic::InitInfo::name(seatManager);
 
     if (seatManager == Sonic::InitInfo::SeatManager::SystemdLogind || seatManager == Sonic::InitInfo::SeatManager::Elogind) {
         available = true;
@@ -86,7 +86,7 @@ LogindPathInternal::LogindPathInternal()
         return;
     }
     // seatd and no seat manager offer none of the login1 or ConsoleKit interfaces this daemon uses.
-    qWarning() << "No logind, elogind or ConsoleKit2 seat manager; session management over D-Bus is unavailable";
+    sonicWarning() << "No logind, elogind or ConsoleKit2 seat manager; session management over D-Bus is unavailable";
 }
 
 Q_GLOBAL_STATIC(LogindPathInternal, s_instance);

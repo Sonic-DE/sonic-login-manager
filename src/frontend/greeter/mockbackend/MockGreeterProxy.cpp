@@ -7,12 +7,12 @@
 #include "MockGreeterProxy.h"
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QTimer>
+#include <Sonic/Logging/Log>
 
 MockGreeterProxy::MockGreeterProxy()
 {
-    qDebug().noquote() << QStringLiteral("Mock backend in use, use password %1 for successful login on any user").arg(s_mockPassword);
+    sonicDebug().noquote() << QStringLiteral("Mock backend in use, use password %1 for successful login on any user").arg(s_mockPassword);
 }
 
 void MockGreeterProxy::login(const QString &user, const QString &password, const SONICLOGIN::SessionType sessionType, const QString &sessionFileName) const
@@ -29,8 +29,8 @@ void MockGreeterProxy::login(const QString &user, const QString &password, const
         break;
     }
 
-    qDebug().nospace() << "Login " << (success ? "success" : "failure") << " with user " << user << ", password " << password << ", session " << sessionTypeName
-                       << " " << sessionFileName;
+    sonicDebug().nospace() << "Login " << (success ? "success" : "failure") << " with user " << user << ", password " << password << ", session "
+                           << sessionTypeName << " " << sessionFileName;
 
     if (success) {
         QTimer::singleShot(100, this, &MockGreeterProxy::loginSucceeded);
@@ -44,24 +44,24 @@ void MockGreeterProxy::login(const QString &user, const QString &password, const
 
 void MockGreeterProxy::shutdown()
 {
-    qDebug() << "MockGreeterProxy::shutdown: mock shutdown requested";
+    sonicDebug() << "MockGreeterProxy::shutdown: mock shutdown requested";
     QCoreApplication::quit();
 }
 
 void MockGreeterProxy::reboot()
 {
-    qDebug() << "MockGreeterProxy::reboot: mock reboot requested";
+    sonicDebug() << "MockGreeterProxy::reboot: mock reboot requested";
     QCoreApplication::quit();
 }
 
 void MockGreeterProxy::suspend()
 {
-    qDebug() << "MockGreeterProxy::suspend: mock suspend requested";
+    sonicDebug() << "MockGreeterProxy::suspend: mock suspend requested";
 }
 
 void MockGreeterProxy::hibernate()
 {
-    qDebug() << "MockGreeterProxy::hibernate: mock hibernate requested";
+    sonicDebug() << "MockGreeterProxy::hibernate: mock hibernate requested";
 }
 
 #include "moc_MockGreeterProxy.cpp"

@@ -10,7 +10,6 @@
 #define CONFIGREADER_H
 
 #include <QtCore/QDateTime>
-#include <QtCore/QDebug>
 #include <QtCore/QDir>
 #include <QtCore/QString>
 #include <QtCore/QStringList>

@@ -23,8 +23,8 @@
 #include "LogindDBusTypes.h"
 #include "VirtualTerminal.h"
 
-#include <QDebug>
 #include <QTimer>
+#include <Sonic/Logging/Log>
 
 #include <Login1Manager.h>
 #include <Login1Seat.h>
@@ -60,10 +60,10 @@ VirtualTerminal::Terminal Seat::availableVt() const
     // Log VT device ownership and permissions for diagnostic purposes.
     struct stat st;
     if (::stat(qPrintable(ttyPath), &st) == 0) {
-        qInfo() << "Seat::availableVt: VT" << initialVt << "device" << ttyPath << "uid=" << st.st_uid << "gid=" << st.st_gid
-                << "mode=" << QString::number(st.st_mode & 0777, 8);
+        sonicInfo() << "Seat::availableVt: VT" << initialVt << "device" << ttyPath << "uid=" << st.st_uid << "gid=" << st.st_gid
+                    << "mode=" << QString::number(st.st_mode & 0777, 8);
     } else {
-        qWarning() << "Seat::availableVt: cannot stat" << ttyPath << ":" << strerror(errno);
+        sonicWarning() << "Seat::availableVt: cannot stat" << ttyPath << ":" << strerror(errno);
     }
 
     // Keep the opened device as the reservation instead of closing an access probe.
@@ -114,7 +114,7 @@ void Seat::activateSession(const QString &sessionId) const
     }
 
     if (!Logind::isAvailable()) {
-        qDebug() << "Session reuse requested but logind is not available";
+        sonicDebug() << "Session reuse requested but logind is not available";
         return;
     }
 
@@ -145,14 +145,14 @@ Display *Seat::createDisplay()
     mainConfig.load();
 
     // create a new display
-    qDebug() << "Adding new display...";
+    sonicDebug() << "Adding new display...";
     Display *display = new Display(this);
 
     // restart display on stop
     connect(display, &Display::stopped, this, &Seat::displayStopped);
     connect(display, &Display::displayServerFailed, this, [this, display] {
         removeDisplay(display);
-        qWarning() << "Failed to launch a display server";
+        sonicWarning() << "Failed to launch a display server";
         QCoreApplication::instance()->exit(12);
     });
 
@@ -180,10 +180,10 @@ void Seat::startDisplay(Display *display, int tryNr)
     // It's possible that the system isn't ready yet (driver not loaded,
     // device not enumerated, ...). It's not possible to tell when that changes,
     // so try a few times with a delay in between.
-    qWarning() << "Attempt" << tryNr << "starting the Display server on vt" << display->terminalId() << "failed";
+    sonicWarning() << "Attempt" << tryNr << "starting the Display server on vt" << display->terminalId() << "failed";
 
     if (tryNr >= 3) {
-        qCritical() << "Could not start Display server on vt" << display->terminalId();
+        sonicCritical() << "Could not start Display server on vt" << display->terminalId();
         // Use the same cleanup and daemon-exit path as an X11 helper failure.
         Q_EMIT display->displayServerFailed();
         return;
@@ -196,7 +196,7 @@ void Seat::startDisplay(Display *display, int tryNr)
 
 void Seat::removeDisplay(Display *display)
 {
-    qDebug() << "Removing display" << display << "...";
+    sonicDebug() << "Removing display" << display << "...";
 
     // remove display from list
     m_displays.removeAll(display);

@@ -26,15 +26,6 @@ set(LOGIN_GREETER_SRCS
 
 add_definitions(-DTRANSLATION_DOMAIN="sonic_login")
 
-ecm_qt_declare_logging_category(LOGIN_GREETER_SRCS
-    HEADER debug.h
-    IDENTIFIER LOGOUT_GREETER
-    CATEGORY_NAME kde.login_greeter
-    DEFAULT_SEVERITY Debug
-    DESCRIPTION "login greeter debug"
-    EXPORT PLASMAWORKSPACE
-)
-
 add_executable(soniclogin-greeter ${LOGIN_GREETER_SRCS})
 
 # Use the color-aware Quick style even without a session platform theme.

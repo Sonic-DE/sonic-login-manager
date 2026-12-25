@@ -14,11 +14,11 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QList>
-#include <QLoggingCategory>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QtConcurrentRun>
+#include <Sonic/Logging/Log>
 #include <utility>
 
 #include <pwd.h>
@@ -114,7 +114,7 @@ void SonicLoginKcm::save()
                 .writeEntry(item->key(), wallpaperConfig->value(item->key()));
         }
     } else {
-        qWarning() << "save: no wallpaper configuration available; skipping wallpaper settings";
+        sonicWarning() << "save: no wallpaper configuration available; skipping wallpaper settings";
     }
 
     QJsonObject wallpaperPayload;
@@ -197,7 +197,7 @@ QJsonObject SonicLoginKcm::collectWallpapers(const QUrl &imageUri)
         if (imageFile.open(QIODevice::ReadOnly)) {
             result[relativePath] = QString::fromLatin1(imageFile.readAll().toBase64());
         } else {
-            qWarning() << "Could not read file" << fullPath;
+            sonicWarning() << "Could not read file" << fullPath;
         }
     };
 
@@ -319,11 +319,11 @@ SyncArguments collectSyncArguments()
         addDir(QStringLiteral("outputs"));
         addDir(QStringLiteral("control/configs"));
 
-        qInfo() << "synchronizeSettings: collected" << kscreenFiles.size() << "kscreen entries from" << kscreenDataDir;
+        sonicInfo() << "synchronizeSettings: collected" << kscreenFiles.size() << "kscreen entries from" << kscreenDataDir;
         for (auto it = kscreenFiles.constBegin(); it != kscreenFiles.constEnd(); ++it) {
             const QString rel = it.key();
             const QByteArray decoded = QByteArray::fromBase64(it.value().toString().toLatin1());
-            qInfo() << "synchronizeSettings:   kscreen file" << rel << "size=" << decoded.size();
+            sonicInfo() << "synchronizeSettings:   kscreen file" << rel << "size=" << decoded.size();
         }
 
         args[QStringLiteral("themes")] = themes;

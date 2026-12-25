@@ -11,7 +11,7 @@ Sonic Login Manager is the SonicDE login screen: it greets you when your compute
 - The login screen now starts even if the Plymouth boot splash is still running, under every init system: the login manager closes the splash itself before starting the display server. If `plymouth` is installed outside `/usr/local/bin`, `/usr/bin` or `/bin`, set its path with `PlymouthPath` in `soniclogin.conf`.
 - The login screen now finds the X server after it has been reinstalled to a different folder, for example after switching Gentoo's `suid` USE flag, instead of failing to start.
 - On systems with elogind, you can switch to another console from inside your desktop session again, for example with `sudo chvt 2`. Sandboxed apps such as Steam and Lutris keep working.
-- Behind the scenes: the last of the X server sign-in helper's messages now use SonicDE's own logging.
+- Behind the scenes: every part of the login manager now writes its messages through SonicDE's own logging.
 
 ## 6.8.2 (2026-11-10)
 

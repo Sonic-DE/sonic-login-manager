@@ -25,8 +25,8 @@
 #include <Sonic/Ipc/Server>
 
 #include <QDataStream>
-#include <QDebug>
 #include <QLocalSocket>
+#include <Sonic/Logging/Log>
 
 namespace SONICLOGIN
 {
@@ -43,7 +43,7 @@ void sendMessage(QLocalSocket *socket, DaemonMessages message, const Fields &...
 {
     Sonic::Ipc::Connection *connection = connectionOf(socket);
     if (!connection) {
-        qWarning() << "SocketServer: no greeter connection for message" << quint32(message);
+        sonicWarning() << "SocketServer: no greeter connection for message" << quint32(message);
         return;
     }
     QByteArray payload;
@@ -77,7 +77,7 @@ bool SocketServer::start(const QString &displayName)
     QString socketName = QStringLiteral("soniclogin-%1-%2").arg(displayName).arg(generateName(6));
 
     // log message
-    qDebug() << "Socket server starting...";
+    sonicDebug() << "Socket server starting...";
 
     // create server
     m_server = new Sonic::Ipc::Server(this);
@@ -85,7 +85,7 @@ bool SocketServer::start(const QString &displayName)
     // start listening, owner-only until Display hands the socket to the greeter user
     if (!m_server->listen(socketName, Sonic::Ipc::Server::Access::User, greeterProtocolVersion)) {
         // log message
-        qCritical() << "Failed to start socket server:" << m_server->errorString();
+        sonicCritical() << "Failed to start socket server:" << m_server->errorString();
 
         delete m_server;
         m_server = nullptr;
@@ -95,7 +95,7 @@ bool SocketServer::start(const QString &displayName)
     }
 
     // log message
-    qDebug() << "Socket server started.";
+    sonicDebug() << "Socket server started.";
 
     // connect signals
     connect(m_server, &Sonic::Ipc::Server::newConnection, this, &SocketServer::newConnection);
@@ -112,14 +112,14 @@ void SocketServer::stop()
     }
 
     // log message
-    qDebug() << "Socket server stopping...";
+    sonicDebug() << "Socket server stopping...";
 
     // delete server
     m_server->deleteLater();
     m_server = nullptr;
 
     // log message
-    qDebug() << "Socket server stopped.";
+    sonicDebug() << "Socket server stopped.";
 }
 
 void SocketServer::newConnection(Sonic::Ipc::Connection *connection)
@@ -131,11 +131,11 @@ void SocketServer::newConnection(Sonic::Ipc::Connection *connection)
         frameReceived(socket, type, payload);
     });
     connect(socket, &QLocalSocket::errorOccurred, this, [socket](QLocalSocket::LocalSocketError error) {
-        qWarning() << "SocketServer: socket error occurred, serverName=" << socket->serverName() << " error=" << error << "=" << socket->errorString();
+        sonicWarning() << "SocketServer: socket error occurred, serverName=" << socket->serverName() << " error=" << error << "=" << socket->errorString();
     });
     connect(connection, &Sonic::Ipc::Connection::disconnected, this, [socket] {
-        qWarning() << "SocketServer: client disconnected, serverName=" << socket->serverName() << "socket ptr=" << (void *)socket << "state=" << socket->state()
-                   << "error=" << socket->errorString();
+        sonicWarning() << "SocketServer: client disconnected, serverName=" << socket->serverName() << "socket ptr=" << (void *)socket
+                       << "state=" << socket->state() << "error=" << socket->errorString();
     });
 }
 
@@ -149,7 +149,7 @@ void SocketServer::frameReceived(QLocalSocket *socket, quint32 type, const QByte
         quint32 message;
         input >> message;
         if (message != type) {
-            qWarning() << "SocketServer: frame type" << type << "doesn't match its message" << message;
+            sonicWarning() << "SocketServer: frame type" << type << "doesn't match its message" << message;
             return;
         }
 
@@ -164,7 +164,7 @@ void SocketServer::frameReceived(QLocalSocket *socket, quint32 type, const QByte
                 Capabilities caps = daemonApp->powerManager()->capabilities();
                 sendMessage(socket, DaemonMessages::SessionCapabilities, quint32(caps));
             } else {
-                qWarning() << "SocketServer::Connect: no PowerManager available, sending zero capabilities";
+                sonicWarning() << "SocketServer::Connect: no PowerManager available, sending zero capabilities";
                 sendMessage(socket, DaemonMessages::SessionCapabilities, quint32(Capability::None));
             }
 
@@ -177,7 +177,7 @@ void SocketServer::frameReceived(QLocalSocket *socket, quint32 type, const QByte
             Session session;
             input >> user >> password >> session;
             if (!socket || user.isEmpty() || !session.isValid()) {
-                qWarning() << "SocketServer::Login: validation failed, not emitting signal";
+                sonicWarning() << "SocketServer::Login: validation failed, not emitting signal";
                 return;
             }
             // emit signal
@@ -197,7 +197,7 @@ void SocketServer::frameReceived(QLocalSocket *socket, quint32 type, const QByte
         } break;
         default: {
             // log message
-            qWarning() << "SocketServer::frameReceived: GreeterMessages: Unknown message" << message;
+            sonicWarning() << "SocketServer::frameReceived: GreeterMessages: Unknown message" << message;
         }
         }
     }
@@ -230,7 +230,7 @@ void SocketServer::powerOff()
     if (daemonApp->powerManager()) {
         daemonApp->powerManager()->powerOff();
     } else {
-        qWarning() << "SocketServer::powerOff: no PowerManager available!";
+        sonicWarning() << "SocketServer::powerOff: no PowerManager available!";
     }
 }
 
@@ -239,7 +239,7 @@ void SocketServer::reboot()
     if (daemonApp->powerManager()) {
         daemonApp->powerManager()->reboot();
     } else {
-        qWarning() << "SocketServer::reboot: no PowerManager available!";
+        sonicWarning() << "SocketServer::reboot: no PowerManager available!";
     }
 }
 
@@ -248,7 +248,7 @@ void SocketServer::suspend()
     if (daemonApp->powerManager()) {
         daemonApp->powerManager()->suspend();
     } else {
-        qWarning() << "SocketServer::suspend: no PowerManager available!";
+        sonicWarning() << "SocketServer::suspend: no PowerManager available!";
     }
 }
 
@@ -257,7 +257,7 @@ void SocketServer::hibernate()
     if (daemonApp->powerManager()) {
         daemonApp->powerManager()->hibernate();
     } else {
-        qWarning() << "SocketServer::hibernate: no PowerManager available!";
+        sonicWarning() << "SocketServer::hibernate: no PowerManager available!";
     }
 }
 }

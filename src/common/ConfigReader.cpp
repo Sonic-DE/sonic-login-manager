@@ -17,6 +17,8 @@
 #include <QtCore/QStringView>
 #include <QtCore/QtGlobal>
 
+#include <Sonic/Logging/Log>
+
 QTextStream &operator>>(QTextStream &str, QStringList &list)
 {
     list.clear();
@@ -296,7 +298,7 @@ void ConfigBase::save(const ConfigSection *section, const ConfigEntryBase *entry
     // loading and checking phase
     QFile file(m_path);
     if (!file.open(QIODevice::ReadOnly)) {
-        qWarning() << "Failed to open config file for reading:" << m_path;
+        sonicWarning() << "Failed to open config file for reading:" << m_path;
         return;
     }
     while (!file.atEnd()) {
@@ -370,7 +372,7 @@ void ConfigBase::save(const ConfigSection *section, const ConfigEntryBase *entry
     // rewrite the whole thing only if there are changes
     if (changed) {
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qWarning() << "Failed to open config file for writing:" << m_path;
+            sonicWarning() << "Failed to open config file for writing:" << m_path;
             return;
         }
         for (const ConfigSection *s : sectionOrder) {

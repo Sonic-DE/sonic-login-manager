@@ -28,7 +28,6 @@
 #include <Sonic/Logging/Logging>
 
 #include <QDBusConnectionInterface>
-#include <QDebug>
 #include <QHostInfo>
 #include <QMetaObject>
 #include <QTimer>
@@ -58,7 +57,7 @@ DaemonApp::DaemonApp(int &argc, char **argv)
     Sonic::Logging::install({.rotateOnStartup = true});
 
     // log message
-    qDebug() << "Initializing...";
+    sonicDebug() << "Initializing...";
 
     // set testing parameter
     m_testing = (arguments().indexOf(QStringLiteral("--test-mode")) != -1);
@@ -75,7 +74,7 @@ DaemonApp::DaemonApp(int &argc, char **argv)
         if (consoleKitServiceActivatable) {
             QDBusReply<bool> registeredReply = QDBusConnection::systemBus().interface()->isServiceRegistered(QStringLiteral("org.freedesktop.ConsoleKit"));
             if (registeredReply.isValid() && registeredReply.value() == false) {
-                qDebug() << "Starting ConsoleKit as it is not yet running...";
+                sonicDebug() << "Starting ConsoleKit as it is not yet running...";
                 QDBusConnection::systemBus().interface()->startService(QStringLiteral("org.freedesktop.ConsoleKit"));
             }
         }
@@ -101,7 +100,7 @@ DaemonApp::DaemonApp(int &argc, char **argv)
     // socket; the setuid helper connects on the KCM's behalf after PAM auth.
     m_kcmIpcServer = new KcmIpcServer(this);
     if (!m_kcmIpcServer->start()) {
-        qWarning() << "DaemonApp: KCM IPC server failed to start";
+        sonicWarning() << "DaemonApp: KCM IPC server failed to start";
     }
 
     // Write PID file so the setuid helper can locate the daemon.
@@ -118,27 +117,25 @@ DaemonApp::DaemonApp(int &argc, char **argv)
     connect(m_signalHandler, &SignalHandler::sigintReceived, this, [this] {
         pid_t ppid = getppid();
         QString parentName = getProcessNameByPid(ppid);
-        qWarning() << "DaemonApp: SIGINT received - diagnostic information:"
-                   << "parentProcess(PPID)=" << ppid << "=" << parentName << "hostName=" << hostName() << "testing=" << m_testing
-                   << "firstBootResolved=" << m_isFirstBoot.has_value() << "isFirstBoot=" << m_isFirstBoot.value_or(true)
-                   << "lastSessionId=" << m_lastSessionId << "displayManager=" << (void *)m_displayManager
-                   << "seatManager=" << (void *)m_seatManager;
+        sonicWarning() << "DaemonApp: SIGINT received - diagnostic information:"
+                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "hostName=" << hostName() << "testing=" << m_testing
+                       << "firstBootResolved=" << m_isFirstBoot.has_value() << "isFirstBoot=" << m_isFirstBoot.value_or(true)
+                       << "lastSessionId=" << m_lastSessionId << "displayManager=" << (void *)m_displayManager << "seatManager=" << (void *)m_seatManager;
         quit();
     });
     connect(m_signalHandler, &SignalHandler::sigtermReceived, this, [this] {
         pid_t ppid = getppid();
         QString parentName = getProcessNameByPid(ppid);
-        qWarning() << "DaemonApp: SIGTERM received - diagnostic information:"
-                   << "parentProcess(PPID)=" << ppid << "=" << parentName << "hostName=" << hostName() << "testing=" << m_testing
-                   << "firstBootResolved=" << m_isFirstBoot.has_value() << "isFirstBoot=" << m_isFirstBoot.value_or(true)
-                   << "lastSessionId=" << m_lastSessionId << "displayManager=" << (void *)m_displayManager
-                   << "seatManager=" << (void *)m_seatManager;
+        sonicWarning() << "DaemonApp: SIGTERM received - diagnostic information:"
+                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "hostName=" << hostName() << "testing=" << m_testing
+                       << "firstBootResolved=" << m_isFirstBoot.has_value() << "isFirstBoot=" << m_isFirstBoot.value_or(true)
+                       << "lastSessionId=" << m_lastSessionId << "displayManager=" << (void *)m_displayManager << "seatManager=" << (void *)m_seatManager;
         quit();
     });
     connect(this, &QCoreApplication::aboutToQuit, this, [] {
         pid_t ppid = getppid();
         QString parentName = getProcessNameByPid(ppid);
-        qWarning() << "DaemonApp: aboutToQuit emitted - parent process (PPID=" << ppid << ") is" << parentName;
+        sonicWarning() << "DaemonApp: aboutToQuit emitted - parent process (PPID=" << ppid << ") is" << parentName;
         QFile::remove(QStringLiteral(RUNTIME_DIR "/daemon.pid"));
     });
 
@@ -172,7 +169,7 @@ DaemonApp::DaemonApp(int &argc, char **argv)
     });
 
     // log message
-    qDebug() << "DaemonApp: Starting...";
+    sonicDebug() << "DaemonApp: Starting...";
 
     // initialize seats only after signals are connected
     m_seatManager->initialize();
@@ -227,7 +224,7 @@ bool DaemonApp::isFirstBoot()
     // (OpenRC, runit, dinit, s6, BSD init) there is no equivalent, so treat
     // the absence of systemd as "no soft reboot" and allow autologin to run.
     if (!QDBusConnection::systemBus().interface()->isServiceRegistered(QStringLiteral("org.freedesktop.systemd1"))) {
-        qInfo() << "DaemonApp::isFirstBoot: systemd1 not registered on system bus; treating as no soft reboot";
+        sonicInfo() << "DaemonApp::isFirstBoot: systemd1 not registered on system bus; treating as no soft reboot";
         m_isFirstBoot = true;
         return m_isFirstBoot.value();
     }
@@ -242,14 +239,14 @@ bool DaemonApp::isFirstBoot()
     const QDBusMessage reply = QDBusConnection::systemBus().call(msg);
 
     if (reply.type() == QDBusMessage::ErrorMessage) {
-        qWarning() << "DaemonApp::isFirstBoot: DBus error:" << reply.errorName() << "-" << reply.errorMessage();
+        sonicWarning() << "DaemonApp::isFirstBoot: DBus error:" << reply.errorName() << "-" << reply.errorMessage();
         m_isFirstBoot = true;
         return m_isFirstBoot.value();
     }
 
     const QVariant soft_reboot_count = qvariant_cast<QDBusVariant>(reply.arguments().at(0)).variant();
     if (!soft_reboot_count.isValid()) {
-        qWarning() << "DaemonApp::isFirstBoot: DBus variant is invalid:" << reply;
+        sonicWarning() << "DaemonApp::isFirstBoot: DBus variant is invalid:" << reply;
         m_isFirstBoot = true;
         return m_isFirstBoot.value();
     }

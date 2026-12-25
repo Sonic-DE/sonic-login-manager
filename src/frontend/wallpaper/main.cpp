@@ -21,7 +21,7 @@ int main(int argc, char **argv)
 {
     // Logs to ~/.local/state/sonic/soniclogin-wallpaper.log, rotated on every run.
     Sonic::Logging::install({.rotateOnStartup = true});
-    qInfo() << "soniclogin-wallpaper: process starting; logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
+    sonicInfo() << "soniclogin-wallpaper: process starting; logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
 
     QCoreApplication::setApplicationName(QStringLiteral("soniclogin-wallpaper"));
 
@@ -40,8 +40,8 @@ int main(int argc, char **argv)
 
     app.start(parser.isSet(testOption));
 
-    qInfo() << "soniclogin-wallpaper: entering event loop"
-            << "screens=" << app.screens().size();
+    sonicInfo() << "soniclogin-wallpaper: entering event loop"
+                << "screens=" << app.screens().size();
 
     return app.exec();
 }

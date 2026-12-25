@@ -16,6 +16,7 @@
 
 #include <KPackage/Package>
 #include <KPackage/PackageLoader>
+#include <Sonic/Logging/Log>
 
 #include "config.h"
 
@@ -79,7 +80,7 @@ void SonicLoginSettings::getUids()
 
     QFile loginDefs(QStringLiteral(LOGIN_DEFS_PATH));
     if (!loginDefs.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "Failed to determine min/max uid";
+        sonicWarning() << "Failed to determine min/max uid";
         return;
     }
 

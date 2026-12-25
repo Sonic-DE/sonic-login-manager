@@ -25,6 +25,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <Sonic/Logging/Log>
 
 #include <pwd.h>
 #include <unistd.h>
@@ -37,7 +38,7 @@ static QString nativeXServerPath(const QString &configuredPath)
     const QFileInfo serverInfo(configuredPath);
     const QString canonicalPath = serverInfo.canonicalFilePath();
     if (canonicalPath.isEmpty() || !QFileInfo(canonicalPath).isExecutable()) {
-        qCritical() << "XorgUserDisplayServer: X server is missing or not executable:" << configuredPath;
+        sonicCritical() << "XorgUserDisplayServer: X server is missing or not executable:" << configuredPath;
         return QString();
     }
 
@@ -46,7 +47,7 @@ static QString nativeXServerPath(const QString &configuredPath)
         || server.read(4)
             != QByteArrayLiteral("\x7f"
                                  "ELF")) {
-        qCritical() << "XorgUserDisplayServer: refusing non-native X server wrapper:" << configuredPath << "resolved to" << canonicalPath;
+        sonicCritical() << "XorgUserDisplayServer: refusing non-native X server wrapper:" << configuredPath << "resolved to" << canonicalPath;
         return QString();
     }
 
@@ -67,7 +68,7 @@ QString XorgUserDisplayServer::command(Display *display, const QString &userName
             userHome = QString::fromLocal8Bit(pw->pw_dir);
         } else {
             userHome = QStringLiteral("/tmp");
-            qWarning() << "XorgUserDisplayServer::command: user home for" << userName << "missing/empty, falling back to:" << userHome;
+            sonicWarning() << "XorgUserDisplayServer::command: user home for" << userName << "missing/empty, falling back to:" << userHome;
         }
 
         xorgLogFile = userHome + QStringLiteral("/.local/state/Xorg.0.log");

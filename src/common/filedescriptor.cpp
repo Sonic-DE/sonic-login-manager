@@ -5,7 +5,7 @@
 */
 #include "filedescriptor.h"
 
-#include <QDebug>
+#include <Sonic/Logging/Log>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -60,7 +60,7 @@ void FileDescriptor::reset()
 {
     if (m_fd != -1) {
         if (::close(m_fd) != 0) {
-            qWarning() << "Failed to close file descriptor:" << strerror(errno);
+            sonicWarning() << "Failed to close file descriptor:" << strerror(errno);
         }
         m_fd = -1;
     }

@@ -14,8 +14,8 @@
 
 #include <Sonic/Ipc/Connection>
 #include <Sonic/Ipc/Server>
+#include <Sonic/Logging/Log>
 
-#include <QtCore/QDebug>
 #include <QtCore/QProcess>
 #include <QtCore/QUuid>
 
@@ -39,7 +39,7 @@ template<typename... Fields>
 void sendMessage(Sonic::Ipc::Connection *connection, Msg message, const Fields &...fields)
 {
     if (!connection) {
-        qWarning() << "Auth: no helper connection for message" << message;
+        sonicWarning() << "Auth: no helper connection for message" << message;
         return;
     }
     QByteArray payload;
@@ -111,7 +111,7 @@ void Auth::SocketServer::handleNewConnection(Sonic::Ipc::Connection *connection)
         if (type == quint32(Msg::HELLO) && m == Msg::HELLO && id && helpers.contains(id)) {
             helpers[id]->setConnection(connection);
         } else {
-            qWarning() << "Auth: helper connection without a valid HELLO; closing it";
+            sonicWarning() << "Auth: helper connection without a valid HELLO; closing it";
             connection->socket()->abort();
         }
     });
@@ -191,7 +191,7 @@ void Auth::Private::framePending(quint32 type, const QByteArray &payload)
         }
         switch (m) {
         case ERROR: {
-            qWarning() << "Auth::dataPending: Got ERROR";
+            sonicWarning() << "Auth::dataPending: Got ERROR";
             QString message;
             Error type = ERROR_NONE;
             str >> message >> type;
@@ -247,7 +247,9 @@ void Auth::Private::framePending(quint32 type, const QByteArray &payload)
 void Auth::Private::childExited(int exitCode, QProcess::ExitStatus exitStatus)
 {
     if (exitStatus != QProcess::NormalExit) {
-        qWarning("Auth: plasmalogin-helper (%s) crashed (signal %d)", qPrintable(child->arguments().join(QLatin1Char(' '))), exitCode);
+        sonicWarning().noquote() << QString::asprintf("Auth: plasmalogin-helper (%s) crashed (signal %d)",
+                                                      qPrintable(child->arguments().join(QLatin1Char(' '))),
+                                                      exitCode);
         Q_EMIT qobject_cast<Auth *>(parent())->error(child->errorString(), ERROR_INTERNAL);
         // A crashed helper's exit code is the terminating signal number, which
         // can collide with HELPER_AUTH_ERROR; report a generic error instead.
@@ -256,9 +258,9 @@ void Auth::Private::childExited(int exitCode, QProcess::ExitStatus exitStatus)
     }
 
     if (exitCode == HELPER_SUCCESS) {
-        qDebug() << "Auth: soniclogin-helper exited successfully";
+        sonicDebug() << "Auth: soniclogin-helper exited successfully";
     } else {
-        qWarning("Auth: soniclogin-helper exited with %d", exitCode);
+        sonicWarning().noquote() << QString::asprintf("Auth: soniclogin-helper exited with %d", exitCode);
     }
 
     Q_EMIT qobject_cast<Auth *>(parent())->finished((Auth::HelperExitStatus)exitCode);
@@ -436,16 +438,16 @@ void Auth::start()
                 capData[0].inheritable |= (1U << CAP_SETPCAP);
                 if (syscall(SYS_capset, &capHeader, capData) == 0) {
                     if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SYS_TTY_CONFIG, 0, 0) < 0) {
-                        qWarning() << "Auth::start: Failed to set CAP_SYS_TTY_CONFIG ambient capability";
+                        sonicWarning() << "Auth::start: Failed to set CAP_SYS_TTY_CONFIG ambient capability";
                     }
                     if (prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, CAP_SETPCAP, 0, 0) < 0) {
-                        qWarning() << "Auth::start: Failed to set CAP_SETPCAP ambient capability";
+                        sonicWarning() << "Auth::start: Failed to set CAP_SETPCAP ambient capability";
                     }
                 } else {
-                    qWarning() << "Auth::start: Failed to add capabilities to inheritable set";
+                    sonicWarning() << "Auth::start: Failed to add capabilities to inheritable set";
                 }
             } else {
-                qWarning() << "Auth::start: capget failed";
+                sonicWarning() << "Auth::start: capget failed";
             }
         });
     }
@@ -458,11 +460,11 @@ void Auth::start()
 
 void Auth::stop()
 {
-    qWarning() << "Auth::stop() CALLED - TRACE:"
-               << "child_state=" << (d->child ? d->child->state() : QProcess::NotRunning) << "child_pid=" << (d->child ? d->child->processId() : 0)
-               << "user=" << d->user << "greeter=" << d->greeter << "autologin=" << d->autologin << "sessionPath=" << d->sessionPath;
+    sonicWarning() << "Auth::stop() CALLED - TRACE:"
+                   << "child_state=" << (d->child ? d->child->state() : QProcess::NotRunning) << "child_pid=" << (d->child ? d->child->processId() : 0)
+                   << "user=" << d->user << "greeter=" << d->greeter << "autologin=" << d->autologin << "sessionPath=" << d->sessionPath;
     if (d->child->state() == QProcess::NotRunning) {
-        qWarning() << "Auth::stop() child already not running, returning";
+        sonicWarning() << "Auth::stop() child already not running, returning";
         return;
     }
 
@@ -470,7 +472,7 @@ void Auth::stop()
 
     // wait for finished
     if (!d->child->waitForFinished(5000)) {
-        qWarning() << "Auth::stop: child process did not terminate gracefully after 5s, sending SIGKILL to pid" << d->child->processId();
+        sonicWarning() << "Auth::stop: child process did not terminate gracefully after 5s, sending SIGKILL to pid" << d->child->processId();
         d->child->kill();
     }
 }

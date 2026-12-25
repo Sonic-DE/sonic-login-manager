@@ -13,13 +13,13 @@
 #include "UserSession.h"
 #include "VirtualTerminal.h"
 
-#include <QtCore/QDebug>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QProcessEnvironment>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QString>
 #include <QtNetwork/QLocalSocket>
+#include <Sonic/Logging/Log>
 
 #include <pwd.h>
 #include <stdlib.h>
@@ -55,16 +55,16 @@ public:
         }
         const QString path = SONICLOGIN::VirtualTerminal::path(vt);
         if (getsid(0) != getpid() && setsid() == -1) {
-            qWarning() << "PamBackend: cannot become a session leader to hold" << path << ":" << strerror(errno);
+            sonicWarning() << "PamBackend: cannot become a session leader to hold" << path << ":" << strerror(errno);
             return;
         }
         m_fd = ::open(qPrintable(path), O_RDWR | O_NOCTTY);
         if (m_fd < 0) {
-            qWarning() << "PamBackend: cannot open" << path << ":" << strerror(errno);
+            sonicWarning() << "PamBackend: cannot open" << path << ":" << strerror(errno);
             return;
         }
         if (ioctl(m_fd, TIOCSCTTY, 0) == -1) {
-            qWarning() << "PamBackend: cannot make" << path << "the controlling terminal:" << strerror(errno);
+            sonicWarning() << "PamBackend: cannot make" << path << "the controlling terminal:" << strerror(errno);
             ::close(m_fd);
             m_fd = -1;
         }
@@ -253,14 +253,14 @@ const Request &PamData::getRequest() const
 void PamData::completeRequest(const Request &request)
 {
     if (request.prompts.length() != m_currentRequest.prompts.length()) {
-        qWarning() << "PamBackend: Different request/response list length, ignoring";
+        sonicWarning() << "PamBackend: Different request/response list length, ignoring";
         return;
     }
 
     for (int i = 0; i < request.prompts.length(); i++) {
         if (request.prompts[i].type != m_currentRequest.prompts[i].type || request.prompts[i].message != m_currentRequest.prompts[i].message
             || request.prompts[i].hidden != m_currentRequest.prompts[i].hidden) {
-            qWarning() << "PamBackend: Order or type of the messages doesn't match, ignoring";
+            sonicWarning() << "PamBackend: Order or type of the messages doesn't match, ignoring";
             return;
         }
     }
@@ -298,7 +298,7 @@ bool PamBackend::start(const QString &user)
     result = m_pam->start(service, user);
 
     if (!result) {
-        qCritical() << "[PAM Backend] PAM start failed for service:" << service << "errorString:" << m_pam->errorString();
+        sonicCritical() << "[PAM Backend] PAM start failed for service:" << service << "errorString:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_INTERNAL);
         }
@@ -310,7 +310,7 @@ bool PamBackend::start(const QString &user)
 bool PamBackend::authenticate()
 {
     if (!m_pam->authenticate()) {
-        qWarning() << "[PAM Backend] authenticate: pam_authenticate FAILED, errorString:" << m_pam->errorString();
+        sonicWarning() << "[PAM Backend] authenticate: pam_authenticate FAILED, errorString:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_AUTHENTICATION);
         }
@@ -318,7 +318,7 @@ bool PamBackend::authenticate()
     }
 
     if (!m_pam->acctMgmt()) {
-        qWarning() << "[PAM Backend] authenticate: pam_acct_mgmt FAILED, errorString:" << m_pam->errorString();
+        sonicWarning() << "[PAM Backend] authenticate: pam_acct_mgmt FAILED, errorString:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_AUTHENTICATION);
         }
@@ -331,7 +331,7 @@ static bool migrateToRootCgroup()
 {
     std::ifstream cgroupFile("/proc/self/cgroup");
     if (!cgroupFile.is_open()) {
-        qWarning() << "PamBackend: migrateToRootCgroup: cannot open /proc/self/cgroup";
+        sonicWarning() << "PamBackend: migrateToRootCgroup: cannot open /proc/self/cgroup";
         return false;
     }
 
@@ -351,15 +351,16 @@ static bool migrateToRootCgroup()
 
         std::ofstream procsFile("/sys/fs/cgroup/cgroup.procs");
         if (!procsFile.is_open()) {
-            qCritical() << "PamBackend: migrateToRootCgroup: failed to open /sys/fs/cgroup/cgroup.procs";
+            sonicCritical() << "PamBackend: migrateToRootCgroup: failed to open /sys/fs/cgroup/cgroup.procs";
             return false;
         }
         procsFile << getpid();
         if (!procsFile.good()) {
-            qCritical() << "PamBackend: migrateToRootCgroup: failed to write PID to root cgroup.procs";
+            sonicCritical() << "PamBackend: migrateToRootCgroup: failed to write PID to root cgroup.procs";
             return false;
         }
-        qInfo() << "PamBackend: migrateToRootCgroup: moved PID" << getpid() << "from nested cgroup" << QString::fromStdString(cgroupPath) << "to root cgroup";
+        sonicInfo() << "PamBackend: migrateToRootCgroup: moved PID" << getpid() << "from nested cgroup" << QString::fromStdString(cgroupPath)
+                    << "to root cgroup";
         return true;
     }
 
@@ -371,7 +372,7 @@ bool PamBackend::openSession()
     QProcessEnvironment sessionEnv = m_app->session()->processEnvironment();
 
     if (!m_pam->setCred(PAM_ESTABLISH_CRED)) {
-        qCritical() << "PamBackend: openSession: setCred PAM_ESTABLISH_CRED failed:" << m_pam->errorString();
+        sonicCritical() << "PamBackend: openSession: setCred PAM_ESTABLISH_CRED failed:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_AUTHENTICATION);
         }
@@ -407,7 +408,7 @@ bool PamBackend::openSession()
 #endif
 
     if (!m_pam->putEnv(sessionEnv)) {
-        qCritical() << "PamBackend: openSession: putEnv failed:" << m_pam->errorString();
+        sonicCritical() << "PamBackend: openSession: putEnv failed:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_INTERNAL);
         }
@@ -422,7 +423,7 @@ bool PamBackend::openSession()
     ControllingConsole console(sessionEnv.value(QStringLiteral("XDG_VTNR")).toInt());
 #endif
     if (!m_pam->openSession()) {
-        qCritical() << "PamBackend: openSession: pam_open_session failed:" << m_pam->errorString();
+        sonicCritical() << "PamBackend: openSession: pam_open_session failed:" << m_pam->errorString();
         if (m_app->socket()->state() == QLocalSocket::ConnectedState) {
             m_app->error(m_pam->errorString(), Auth::ERROR_INTERNAL);
         }
@@ -461,9 +462,9 @@ bool PamBackend::openSession()
                 if (runtimeDir.mkpath(xdgRuntimeDir)) {
                     ::chmod(qPrintable(xdgRuntimeDir), 0700);
                     ::chown(qPrintable(xdgRuntimeDir), pw->pw_uid, pw->pw_gid);
-                    qInfo() << "PamBackend: openSession: DEBUG - Created XDG_RUNTIME_DIR with uid=" << pw->pw_uid << "gid=" << pw->pw_gid;
+                    sonicInfo() << "PamBackend: openSession: DEBUG - Created XDG_RUNTIME_DIR with uid=" << pw->pw_uid << "gid=" << pw->pw_gid;
                 } else {
-                    qWarning() << "PamBackend: openSession: DEBUG - Failed to create XDG_RUNTIME_DIR=" << xdgRuntimeDir;
+                    sonicWarning() << "PamBackend: openSession: DEBUG - Failed to create XDG_RUNTIME_DIR=" << xdgRuntimeDir;
                 }
             }
         } else {
@@ -482,7 +483,7 @@ bool PamBackend::openSession()
                 ::chown(qPrintable(defaultRuntimeDir), pw->pw_uid, pw->pw_gid);
             }
             env.insert(QStringLiteral("XDG_RUNTIME_DIR"), defaultRuntimeDir);
-            qInfo() << "PamBackend: openSession: DEBUG - Set XDG_RUNTIME_DIR=" << defaultRuntimeDir;
+            sonicInfo() << "PamBackend: openSession: DEBUG - Set XDG_RUNTIME_DIR=" << defaultRuntimeDir;
         }
     }
 
@@ -497,12 +498,12 @@ bool PamBackend::openSession()
 bool PamBackend::closeSession()
 {
     if (m_pam->isOpen()) {
-        qDebug() << "PamBackend: Closing session";
+        sonicDebug() << "PamBackend: Closing session";
         m_pam->closeSession();
         m_pam->setCred(PAM_DELETE_CRED);
         return true;
     }
-    qWarning() << "PamBackend: Asked to close the session but it wasn't previously open";
+    sonicWarning() << "PamBackend: Asked to close the session but it wasn't previously open";
     return true;
 }
 
@@ -513,7 +514,7 @@ QString PamBackend::userName()
 
 int PamBackend::converse(int n, const struct pam_message **msg, struct pam_response **resp)
 {
-    qDebug() << "PamBackend: Conversation with" << n << "messages";
+    sonicDebug() << "PamBackend: Conversation with" << n << "messages";
 
     bool newRequest = false;
 
@@ -549,12 +550,12 @@ int PamBackend::converse(int n, const struct pam_message **msg, struct pam_respo
             received = m_app->request(sent);
 
             if (!received.valid()) {
-                qCritical() << "PamBackend: Conversation failed: daemon returned invalid response request";
+                sonicCritical() << "PamBackend: Conversation failed: daemon returned invalid response request";
                 return PAM_CONV_ERR;
             }
 
             if (received.prompts.length() != sent.prompts.length()) {
-                qWarning() << "PamBackend: Response prompt count mismatch. sent:" << sent.prompts.length() << "received:" << received.prompts.length();
+                sonicWarning() << "PamBackend: Response prompt count mismatch. sent:" << sent.prompts.length() << "received:" << received.prompts.length();
             }
 
             m_data->completeRequest(received);

@@ -18,8 +18,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QLoggingCategory>
 #include <QProcess>
+#include <Sonic/Logging/Log>
 
 #include <fcntl.h>
 #include <grp.h>
@@ -103,7 +103,7 @@ QString KcmIpcServer::boundSocketName() const
 bool KcmIpcServer::start()
 {
     if (m_server) {
-        qWarning() << "KcmIpcServer: already started";
+        sonicWarning() << "KcmIpcServer: already started";
         return false;
     }
 
@@ -117,13 +117,13 @@ bool KcmIpcServer::start()
     // enforced by the daemon via PAM on every operation; an unauthenticated
     // connection cannot perform any privileged action. Theme bundles are large.
     if (!m_server->listen(name, Sonic::Ipc::Server::Access::World, kcmProtocolVersion, kcmMaxPayload)) {
-        qWarning() << "KcmIpcServer: failed to listen on" << name << ":" << m_server->errorString();
+        sonicWarning() << "KcmIpcServer: failed to listen on" << name << ":" << m_server->errorString();
         delete m_server;
         m_server = nullptr;
         return false;
     }
 
-    qInfo() << "KcmIpcServer: listening on" << m_server->fullServerName();
+    sonicInfo() << "KcmIpcServer: listening on" << m_server->fullServerName();
 
     connect(m_server, &Sonic::Ipc::Server::newConnection, this, &KcmIpcServer::onNewConnection);
 
@@ -135,7 +135,7 @@ void KcmIpcServer::stop()
     if (!m_server) {
         return;
     }
-    qInfo() << "KcmIpcServer: stopping on" << m_server->fullServerName();
+    sonicInfo() << "KcmIpcServer: stopping on" << m_server->fullServerName();
     m_server->close();
     m_server->deleteLater();
     m_server = nullptr;
@@ -147,7 +147,7 @@ void KcmIpcServer::onNewConnection(Sonic::Ipc::Connection *connection)
         onRequest(connection, frameType, payload);
     });
     connect(connection, &Sonic::Ipc::Connection::disconnected, this, [connection] {
-        qInfo() << "KcmIpcServer: client disconnected:" << connection;
+        sonicInfo() << "KcmIpcServer: client disconnected:" << connection;
     });
 }
 
@@ -158,7 +158,7 @@ void KcmIpcServer::onRequest(Sonic::Ipc::Connection *connection, quint32 frameTy
     // the response, and disconnects. The frame arrives whole, so the request
     // is parsed completely before we authenticate and apply side effects.
     const auto peer = connection->peerCredentials();
-    qInfo() << "KcmIpcServer: request type" << frameType << "from uid" << (peer ? peer->uid : -1) << "pid" << (peer ? peer->pid : -1);
+    sonicInfo() << "KcmIpcServer: request type" << frameType << "from uid" << (peer ? peer->uid : -1) << "pid" << (peer ? peer->pid : -1);
 
     QDataStream reader(payload);
     reader.setVersion(QDataStream::Qt_6_0);
@@ -174,11 +174,11 @@ void KcmIpcServer::onRequest(Sonic::Ipc::Connection *connection, quint32 frameTy
     std::optional<SavePayload> savePayload;
 
     if (reader.status() != QDataStream::Ok) {
-        qWarning() << "KcmIpcServer: malformed request header";
+        sonicWarning() << "KcmIpcServer: malformed request header";
         return;
     }
     if (type != frameType) {
-        qWarning() << "KcmIpcServer: frame type" << frameType << "doesn't match request type" << type;
+        sonicWarning() << "KcmIpcServer: frame type" << frameType << "doesn't match request type" << type;
         sendResponse(connection, id, false, QStringLiteral("frame type mismatch"));
         return;
     }
@@ -190,7 +190,7 @@ void KcmIpcServer::onRequest(Sonic::Ipc::Connection *connection, quint32 frameTy
     } else if (type == MsgResetSettings) {
         // handleReset reads no payload; just commit the header.
     } else {
-        qWarning() << "KcmIpcServer: unknown messageType" << type;
+        sonicWarning() << "KcmIpcServer: unknown messageType" << type;
     }
 
     // Full message read. Authenticate and apply side effects.
@@ -504,24 +504,24 @@ QPair<bool, QString> KcmIpcServer::handleSyncWrite(const SyncPayload &payload)
         const QString &relPath = kscreen.first;
         if (relPath.isEmpty() || relPath.startsWith(QLatin1Char('/')) || relPath.startsWith(QLatin1Char('\\')) || relPath.contains(QStringLiteral(".."))
             || relPath.contains(QLatin1Char('\0'))) {
-            qWarning() << "handleSync: refusing to write suspicious kscreen path" << relPath;
+            sonicWarning() << "handleSync: refusing to write suspicious kscreen path" << relPath;
             continue;
         }
         const QString fullPath = kscreenRoot + QLatin1Char('/') + relPath;
         const QString parentDir = QFileInfo(fullPath).absolutePath();
         if (!QDir().mkpath(parentDir)) {
-            qWarning() << "handleSync: failed to create kscreen directory for" << relPath;
+            sonicWarning() << "handleSync: failed to create kscreen directory for" << relPath;
             continue;
         }
         QFile out(fullPath);
         if (!out.open(QFile::WriteOnly | QFile::Text | QFile::Truncate)) {
-            qWarning() << "handleSync: failed to open kscreen file for writing" << fullPath << ":" << out.errorString();
+            sonicWarning() << "handleSync: failed to open kscreen file for writing" << fullPath << ":" << out.errorString();
             continue;
         }
         out.write(kscreen.second);
         out.close();
         extractedKscreenFiles.append(relPath);
-        qInfo() << "handleSync: wrote kscreen file" << fullPath << "size=" << kscreen.second.size();
+        sonicInfo() << "handleSync: wrote kscreen file" << fullPath << "size=" << kscreen.second.size();
     }
 
     for (const QString &dir : {
@@ -533,7 +533,7 @@ QPair<bool, QString> KcmIpcServer::handleSyncWrite(const SyncPayload &payload)
         if (QFileInfo(dir).exists()) {
             chownPath(dir);
             chownRecursive(dir);
-            qInfo() << "handleSync: chowned" << dir;
+            sonicInfo() << "handleSync: chowned" << dir;
         }
     }
 
@@ -550,8 +550,8 @@ QPair<bool, QString> KcmIpcServer::handleSyncWrite(const SyncPayload &payload)
         }
     }
 
-    qInfo() << "handleSync:" << payload.files.size() << "files," << payload.themes.size() << "themes," << extractedKscreenFiles.size() << "kscreen files for"
-            << homeDir;
+    sonicInfo() << "handleSync:" << payload.files.size() << "files," << payload.themes.size() << "themes," << extractedKscreenFiles.size()
+                << "kscreen files for" << homeDir;
     return qMakePair(true, QString());
 }
 
@@ -591,7 +591,7 @@ QPair<bool, QString> KcmIpcServer::handleReset(QDataStream &in)
         QDir(kscreenRoot).removeRecursively();
     }
 
-    qInfo() << "handleReset:" << homeDir;
+    sonicInfo() << "handleReset:" << homeDir;
     return qMakePair(true, QString());
 }
 
@@ -644,7 +644,7 @@ QPair<bool, QString> KcmIpcServer::handleSaveWrite(const SavePayload &payload)
     QDir wallpaperDir(homeDir.absoluteFilePath(QStringLiteral("wallpapers")));
     if (wallpaperDir.exists()) {
         if (!wallpaperDir.removeRecursively()) {
-            qWarning() << "Could not clean old wallpaper directory";
+            sonicWarning() << "Could not clean old wallpaper directory";
         }
     }
     homeDir.mkdir(QStringLiteral("wallpapers"));
@@ -672,18 +672,18 @@ QPair<bool, QString> KcmIpcServer::handleSaveWrite(const SavePayload &payload)
         const QByteArray &content = wp.second;
 
         if (wallpaper.isEmpty()) {
-            qWarning() << "Skipping wallpaper with empty key";
+            sonicWarning() << "Skipping wallpaper with empty key";
             continue;
         }
         if (wallpaper.contains(QStringLiteral(".."))) {
-            qWarning() << "Badly formed wallpaper name detected, aborting";
+            sonicWarning() << "Badly formed wallpaper name detected, aborting";
             return qMakePair(false, QStringLiteral("badly formed wallpaper name"));
         }
 
         const QString relativeFilePath = QStringLiteral("wallpapers/") + wallpaper;
         const QString relativeParentDirectory = relativeFilePath.left(relativeFilePath.lastIndexOf(QLatin1Char('/')));
         if (!homeDir.mkpath(relativeParentDirectory)) {
-            qWarning() << "Could not create new wallpaper directory" << relativeParentDirectory;
+            sonicWarning() << "Could not create new wallpaper directory" << relativeParentDirectory;
             return qMakePair(false, QStringLiteral("could not create wallpaper directory"));
         }
 
@@ -698,20 +698,20 @@ QPair<bool, QString> KcmIpcServer::handleSaveWrite(const SavePayload &payload)
         int outFd = openat(rootWallpaperFd, wallpaper.toUtf8().constData(), O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 #endif
         if (outFd < 0) {
-            qWarning() << "Could not open wallpaper file" << wallpaper << "in" << wallpaperDir.path() << ":" << strerror(errno);
+            sonicWarning() << "Could not open wallpaper file" << wallpaper << "in" << wallpaperDir.path() << ":" << strerror(errno);
             return qMakePair(false, QStringLiteral("could not open wallpaper file"));
         }
 
         QFile outFile;
         if (!outFile.open(outFd, QIODevice::WriteOnly | QIODevice::Truncate, QFileDevice::AutoCloseHandle)) {
-            qWarning() << "Could not open wallpaper file from FD.";
+            sonicWarning() << "Could not open wallpaper file from FD.";
             return qMakePair(false, QStringLiteral("could not open wallpaper file from FD"));
         }
 
         outFile.write(content);
     }
 
-    qInfo() << "handleSave:" << payload.wallpapers.size() << "wallpapers for" << homeDirPath;
+    sonicInfo() << "handleSave:" << payload.wallpapers.size() << "wallpapers for" << homeDirPath;
     return qMakePair(true, QString());
 }
 

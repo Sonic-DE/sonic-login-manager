@@ -18,7 +18,6 @@
 #include "InitSystem.h"
 #include <QCoreApplication>
 #include <QDBusArgument>
-#include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -72,7 +71,6 @@
 #include "start-soniclogin.h"
 
 // #include "../config-workspace.h"
-#include "debug.h"
 #include "klookandfeelmanager.h"
 #include "lookandfeelsettings.h"
 
@@ -121,7 +119,7 @@ void gentleTermination(QProcess *p)
     if (!p->waitForFinished(5000)) {
         p->kill();
         if (!p->waitForFinished(5000)) {
-            qWarning() << "Could not fully finish the process" << p->program();
+            sonicWarning() << "Could not fully finish the process" << p->program();
         }
     }
 }
@@ -157,9 +155,9 @@ void setEnvironmentVariable(const char *name, QByteArrayView value)
 void createConfigDirectory()
 {
     const QString configDir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
-    qInfo() << "createConfigDirectory: HOME=" << qgetenv("HOME") << "XDG_CONFIG_HOME=" << qgetenv("XDG_CONFIG_HOME") << "resolved=" << configDir;
+    sonicInfo() << "createConfigDirectory: HOME=" << qgetenv("HOME") << "XDG_CONFIG_HOME=" << qgetenv("XDG_CONFIG_HOME") << "resolved=" << configDir;
     if (!QDir().mkpath(configDir)) {
-        qWarning() << "Could not create config directory XDG_CONFIG_HOME:" << configDir;
+        sonicWarning() << "Could not create config directory XDG_CONFIG_HOME:" << configDir;
     }
 }
 
@@ -290,7 +288,7 @@ bool applyCursorTheme(const QString &theme, int size, bool standalone)
     // retain Qt's windows, selections, and other application resources.
     Display *display = standalone ? XOpenDisplay(nullptr) : QX11Info::display();
     if (!display) {
-        qWarning() << "Cannot open the X11 display to apply the cursor";
+        sonicWarning() << "Cannot open the X11 display to apply the cursor";
         return false;
     }
     if (!theme.isEmpty()) {
@@ -301,7 +299,7 @@ bool applyCursorTheme(const QString &theme, int size, bool standalone)
     }
     Cursor handle = XcursorLibraryLoadCursor(display, "left_ptr");
     if (handle == None) {
-        qWarning() << "Cannot load the X11 cursor for theme" << theme;
+        sonicWarning() << "Cannot load the X11 cursor for theme" << theme;
         if (standalone) {
             XCloseDisplay(display);
         }
@@ -526,7 +524,7 @@ static void dropSessionVarsFromSystemdEnvironment()
     msg << varsToDrop;
     auto reply = QDBusConnection::sessionBus().call(msg);
     if (reply.type() == QDBusMessage::ErrorMessage) {
-        qWarning() << "Failed to unset systemd environment variables:" << reply.errorName() << reply.errorMessage();
+        sonicWarning() << "Failed to unset systemd environment variables:" << reply.errorName() << reply.errorMessage();
     }
 }
 
@@ -579,10 +577,10 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
             liveHashes.insert(output->hash());
         }
     }
-    qDebug() << "applyKScreen: live connected outputs:" << liveHashes.size();
+    sonicDebug() << "applyKScreen: live connected outputs:" << liveHashes.size();
 
     if (liveHashes == s_lastAppliedLiveHashes) {
-        qDebug() << "applyKScreen: live output set unchanged, skipping";
+        sonicDebug() << "applyKScreen: live output set unchanged, skipping";
         return;
     }
 
@@ -591,9 +589,9 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
     const QString liveCandidate = kscreenDir + QLatin1Char('/') + liveHash;
     if (QFile::exists(liveCandidate)) {
         candidatePath = liveCandidate;
-        qDebug() << "applyKScreen: using live hash config" << candidatePath;
+        sonicDebug() << "applyKScreen: using live hash config" << candidatePath;
     } else {
-        qDebug() << "applyKScreen: no synced config for live hash" << liveHash << ", scanning for most-recent matching synced config";
+        sonicDebug() << "applyKScreen: no synced config for live hash" << liveHash << ", scanning for most-recent matching synced config";
         QDir dir(kscreenDir);
         const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot, QDir::Time | QDir::Reversed);
         QRegularExpression hashRegex(QStringLiteral("^[0-9a-f]{32}$"));
@@ -624,34 +622,34 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
             }
         }
         if (candidatePath.isEmpty()) {
-            qDebug() << "applyKScreen: no synced config matches live outputs, skipping";
+            sonicDebug() << "applyKScreen: no synced config matches live outputs, skipping";
             return;
         }
-        qDebug() << "applyKScreen: using fallback synced config" << candidatePath;
+        sonicDebug() << "applyKScreen: using fallback synced config" << candidatePath;
     }
 
     QFile file(candidatePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "applyKScreen: failed to open" << candidatePath << ":" << file.errorString();
+        sonicWarning() << "applyKScreen: failed to open" << candidatePath << ":" << file.errorString();
         return;
     }
 
     QJsonParseError parseError;
     const QJsonDocument jsonDocument = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (jsonDocument.isNull()) {
-        qWarning() << "applyKScreen: failed to parse JSON from" << candidatePath << ":" << parseError.errorString();
+        sonicWarning() << "applyKScreen: failed to parse JSON from" << candidatePath << ":" << parseError.errorString();
         return;
     }
 
     const QVariantList outputsInfo = jsonDocument.toVariant().toList();
     if (outputsInfo.isEmpty()) {
-        qDebug() << "applyKScreen: synced JSON is empty";
+        sonicDebug() << "applyKScreen: synced JSON is empty";
         return;
     }
 
     for (const QVariant &entry : outputsInfo) {
         if (entry.typeId() != QMetaType::QVariantMap) {
-            qWarning() << "applyKScreen: synced JSON entry is not a map";
+            sonicWarning() << "applyKScreen: synced JSON entry is not a map";
             return;
         }
     }
@@ -692,12 +690,12 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
                 continue;
             }
         } else if (hashMatchCount == 0) {
-            qDebug() << "applyKScreen: no saved entry for output" << output->name() << "(" << outputHash << ")";
+            sonicDebug() << "applyKScreen: no saved entry for output" << output->name() << "(" << outputHash << ")";
             continue;
         }
 
         ++matchedCount;
-        qDebug() << "applyKScreen: matched" << outputHash << "-> output" << output->name() << "(id=" << output->id() << ")";
+        sonicDebug() << "applyKScreen: matched" << outputHash << "-> output" << output->name() << "(id=" << output->id() << ")";
 
         const QVariantMap posMap = matchedEntry[QStringLiteral("pos")].toMap();
         output->setPos(QPoint(posMap[QStringLiteral("x")].toInt(), posMap[QStringLiteral("y")].toInt()));
@@ -725,7 +723,7 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
             }
 
             if (!modeFound) {
-                qWarning() << "applyKScreen: mode" << w << "x" << h << "@" << refresh << "Hz not found for" << output->name() << ", using preferred";
+                sonicWarning() << "applyKScreen: mode" << w << "x" << h << "@" << refresh << "Hz not found for" << output->name() << ", using preferred";
                 const QString preferredId = output->preferredModeId();
                 if (!preferredId.isEmpty()) {
                     output->setCurrentModeId(preferredId);
@@ -755,33 +753,33 @@ static void doApply(KScreen::ConfigPtr config, const QString &kscreenDir)
     config->setOutputPriorities(priorities);
 
     if (!KScreen::Config::canBeApplied(config, KScreen::Config::ValidityFlag::RequireAtLeastOneEnabledScreen)) {
-        qWarning() << "applyKScreen: config failed validation, not applying";
+        sonicWarning() << "applyKScreen: config failed validation, not applying";
         return;
     }
 
     KScreen::SetConfigOperation setOp(config);
     if (!setOp.exec()) {
-        qWarning() << "applyKScreen: SetConfigOperation failed:" << setOp.errorString();
+        sonicWarning() << "applyKScreen: SetConfigOperation failed:" << setOp.errorString();
     } else {
-        qDebug() << "applyKScreen: applied" << matchedCount << "outputs";
+        sonicDebug() << "applyKScreen: applied" << matchedCount << "outputs";
         s_lastAppliedLiveHashes = liveHashes;
     }
 }
 
 static bool waitForWindowManager(int timeoutMs)
 {
-    qInfo() << "Waiting for window manager readiness (org.kde.KWin)";
+    sonicInfo() << "Waiting for window manager readiness (org.kde.KWin)";
     QElapsedTimer elapsed;
     elapsed.start();
     auto *bus = QDBusConnection::sessionBus().interface();
     if (!bus) {
-        qWarning() << "Cannot wait for window manager: session bus is unavailable";
+        sonicWarning() << "Cannot wait for window manager: session bus is unavailable";
         return false;
     }
     do {
         const QDBusReply<bool> registered = bus->isServiceRegistered(QStringLiteral("org.kde.KWin"));
         if (!registered.isValid()) {
-            qWarning() << "Cannot query window manager readiness:" << registered.error();
+            sonicWarning() << "Cannot query window manager readiness:" << registered.error();
             return false;
         }
         if (registered.value()) {
@@ -789,7 +787,7 @@ static bool waitForWindowManager(int timeoutMs)
         }
         QThread::msleep(100);
     } while (elapsed.elapsed() < timeoutMs);
-    qWarning() << "Timed out waiting for org.kde.KWin after" << timeoutMs << "ms";
+    sonicWarning() << "Timed out waiting for org.kde.KWin after" << timeoutMs << "ms";
     return false;
 }
 
@@ -814,11 +812,11 @@ static bool applyKScreen(bool standalone)
     }
 
     const QString xdgDataHome = QString::fromLocal8Bit(qgetenv("XDG_DATA_HOME"));
-    qDebug() << "applyKScreen: starting, XDG_DATA_HOME=" << xdgDataHome << ", DISPLAY=" << qgetenv("DISPLAY");
+    sonicDebug() << "applyKScreen: starting, XDG_DATA_HOME=" << xdgDataHome << ", DISPLAY=" << qgetenv("DISPLAY");
 
     const QString kscreenDir = xdgDataHome + QStringLiteral("/kscreen");
     if (!QDir(kscreenDir).exists()) {
-        qDebug() << "applyKScreen: kscreen directory does not exist:" << kscreenDir;
+        sonicDebug() << "applyKScreen: kscreen directory does not exist:" << kscreenDir;
         return true;
     }
 
@@ -830,7 +828,7 @@ static bool applyKScreen(bool standalone)
         }
     }
     if (!config) {
-        qDebug() << "applyKScreen: GetConfigOperation failed";
+        sonicDebug() << "applyKScreen: GetConfigOperation failed";
         return true;
     }
 
@@ -843,12 +841,12 @@ static bool applyKScreen(bool standalone)
     reapplyTimer->setSingleShot(true);
 
     QObject::connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged, config.data(), [reapplyTimer]() {
-        qDebug() << "applyKScreen: configurationChanged — scheduling re-apply in 1s";
+        sonicDebug() << "applyKScreen: configurationChanged — scheduling re-apply in 1s";
         reapplyTimer->start();
     });
 
     QObject::connect(reapplyTimer, &QTimer::timeout, config.data(), [config, kscreenDir]() {
-        qDebug() << "applyKScreen: re-applying after settle delay";
+        sonicDebug() << "applyKScreen: re-applying after settle delay";
         doApply(config, kscreenDir);
     });
 
@@ -863,9 +861,9 @@ int main(int argc, char **argv)
 
     // Logs to ~/.local/state/sonic/start-soniclogin-x11.log, rotated on every run.
     Sonic::Logging::install({.rotateOnStartup = true});
-    qInfo() << "StartSonicLoginX11: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
+    sonicInfo() << "StartSonicLoginX11: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
 
-    qDebug() << "StartSonicLoginX11: Starting...";
+    sonicDebug() << "StartSonicLoginX11: Starting...";
 
     signal(SIGTERM, sigtermHandler);
 
@@ -927,7 +925,7 @@ int main(int argc, char **argv)
     };
 
     if (!ensureRuntimeDir(xdgRuntimeDir)) {
-        qWarning() << "StartSonicLoginX11: Failed to prepare XDG_RUNTIME_DIR:" << xdgRuntimeDir;
+        sonicWarning() << "StartSonicLoginX11: Failed to prepare XDG_RUNTIME_DIR:" << xdgRuntimeDir;
     } else {
         qputenv("XDG_RUNTIME_DIR", xdgRuntimeDir.toLocal8Bit());
     }
@@ -960,7 +958,7 @@ int main(int argc, char **argv)
             queryAndSet("XKB_DEFAULT_VARIANT", QStringLiteral("X11Variant"));
             queryAndSet("XKB_DEFAULT_OPTIONS", QStringLiteral("X11Options"));
         } else {
-            qWarning() << "StartSonicLoginX11: not a reply org.freedesktop.locale1" << resultMessage;
+            sonicWarning() << "StartSonicLoginX11: not a reply org.freedesktop.locale1" << resultMessage;
         }
     }
 
@@ -983,7 +981,7 @@ int main(int argc, char **argv)
         msg << QStringLiteral("soniclogin-x11.target") << QStringLiteral("fail");
         QDBusReply<QDBusObjectPath> reply = QDBusConnection::sessionBus().call(msg);
         if (!reply.isValid()) {
-            qWarning() << "StartSonicLoginX11: Could not start systemd managed Plasma session:" << reply.error().name() << reply.error().message();
+            sonicWarning() << "StartSonicLoginX11: Could not start systemd managed Plasma session:" << reply.error().name() << reply.error().message();
         }
     } else {
         // Generic non-systemd: spawn greeter components directly via QProcess
@@ -996,7 +994,7 @@ int main(int argc, char **argv)
         const QString xdgRuntimeDir = QString::fromLocal8Bit(qgetenv("XDG_RUNTIME_DIR"));
 
         if (greeterHome.isEmpty()) {
-            qWarning() << "StartSonicLoginX11: HOME unexpectedly empty before child launch; earlier env fix did not persist";
+            sonicWarning() << "StartSonicLoginX11: HOME unexpectedly empty before child launch; earlier env fix did not persist";
         }
 
         // Create proper environment for greeter processes
@@ -1029,7 +1027,7 @@ int main(int argc, char **argv)
         if (!socketPath.isEmpty()) {
             greeterEnv.insert("SONICLOGIN_SOCKET", socketPath);
         } else {
-            qWarning() << "StartSonicLoginX11: SONICLOGIN_SOCKET is empty!";
+            sonicWarning() << "StartSonicLoginX11: SONICLOGIN_SOCKET is empty!";
         }
 
         // Start KWin X11 first (required for the greeter)
@@ -1039,15 +1037,15 @@ int main(int argc, char **argv)
         kwinProcess->setProcessEnvironment(greeterEnv);
         kwinProcess->start(kwinPath, QStringList());
         if (!kwinProcess->waitForStarted()) {
-            qWarning() << "StartSonicLoginX11: Failed to start " << kwinPath << "with error:" << kwinProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: Failed to start " << kwinPath << "with error:" << kwinProcess->errorString();
         }
         if (kwinProcess->state() != QProcess::Running) {
-            qWarning() << "StartSonicLoginX11: sonic-win not running after start, state=" << kwinProcess->state() << "error=" << kwinProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: sonic-win not running after start, state=" << kwinProcess->state() << "error=" << kwinProcess->errorString();
         }
 
         // Bounded wait for kwin DBus name to ensure RandR state is populated
         if (!waitForWindowManager(3000)) {
-            qWarning() << "StartSonicLoginX11: org.kde.KWin did not register on session bus within timeout";
+            sonicWarning() << "StartSonicLoginX11: org.kde.KWin did not register on session bus within timeout";
         }
 
         // Apply the cursor and synced KScreen config before starting the greeter.
@@ -1060,10 +1058,11 @@ int main(int argc, char **argv)
         greeterProcess->setProcessEnvironment(greeterEnv);
         greeterProcess->start(greeterPath);
         if (!greeterProcess->waitForStarted()) {
-            qWarning() << "StartSonicLoginX11: Failed to start" << greeterPath << "with error:" << greeterProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: Failed to start" << greeterPath << "with error:" << greeterProcess->errorString();
         }
         if (greeterProcess->state() != QProcess::Running) {
-            qWarning() << "StartSonicLoginX11: greeter not running after start, state=" << greeterProcess->state() << "error=" << greeterProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: greeter not running after start, state=" << greeterProcess->state()
+                           << "error=" << greeterProcess->errorString();
         }
 
         // Start the wallpaper service
@@ -1073,18 +1072,18 @@ int main(int argc, char **argv)
         wallpaperProcess->setProcessEnvironment(greeterEnv);
         wallpaperProcess->start(wallpaperPath, QStringList());
         if (!wallpaperProcess->waitForStarted()) {
-            qWarning() << "StartSonicLoginX11: Failed to start" << wallpaperPath << "with error:" << wallpaperProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: Failed to start" << wallpaperPath << "with error:" << wallpaperProcess->errorString();
         }
         if (wallpaperProcess->state() != QProcess::Running) {
-            qWarning() << "StartSonicLoginX11: wallpaper not running after start, state=" << wallpaperProcess->state()
-                       << "error=" << wallpaperProcess->errorString();
+            sonicWarning() << "StartSonicLoginX11: wallpaper not running after start, state=" << wallpaperProcess->state()
+                           << "error=" << wallpaperProcess->errorString();
         }
     }
 
     // stopped by the sigterm handler
     app.exec();
 
-    qDebug() << "StartSonicLoginX11: stopping";
+    sonicDebug() << "StartSonicLoginX11: stopping";
 
     // Stop greeter session components
     if (initSystem == InitSystem::Systemd) {
@@ -1096,10 +1095,10 @@ int main(int argc, char **argv)
         msg << QStringLiteral("soniclogin-x11.target") << QStringLiteral("fail");
         QDBusReply<QDBusObjectPath> reply = QDBusConnection::sessionBus().call(msg);
         if (!reply.isValid()) {
-            qWarning() << "StartSonicLoginX11: Could not stop systemd managed Plasma session:" << reply.error().name() << reply.error().message();
+            sonicWarning() << "StartSonicLoginX11: Could not stop systemd managed Plasma session:" << reply.error().name() << reply.error().message();
         }
 
-        qDebug() << "StartSonicLoginX11: final cleanup";
+        sonicDebug() << "StartSonicLoginX11: final cleanup";
 
         // systemd returns when the call is made, but not all jobs are torn down
         // this waits until kwin is definitely gone too, which helps logind
@@ -1111,7 +1110,7 @@ int main(int argc, char **argv)
             msg << QStringLiteral("soniclogin-sonic-win.service") << QStringLiteral("fail");
             QDBusReply<QDBusObjectPath> reply = QDBusConnection::sessionBus().call(msg);
             if (!reply.isValid()) {
-                qWarning() << "StartSonicLoginX11: Could not close up systemd managed Plasma session:" << reply.error().name() << reply.error().message();
+                sonicWarning() << "StartSonicLoginX11: Could not close up systemd managed Plasma session:" << reply.error().name() << reply.error().message();
             }
         }
     }

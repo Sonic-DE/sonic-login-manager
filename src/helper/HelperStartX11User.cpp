@@ -19,7 +19,6 @@
 #include <Sonic/Logging/Logging>
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QFileInfo>
 #include <QProcess>
 #include <QTextStream>
@@ -36,15 +35,15 @@ int main(int argc, char **argv)
 {
     Sonic::Logging::install({.rotateOnStartup = true});
     QCoreApplication app(argc, argv);
-    qInfo() << "HelperStartX11User: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
+    sonicInfo() << "HelperStartX11User: logging to" << Sonic::Logging::logFilePath() << "as uid" << geteuid();
     SONICLOGIN::SignalHandler s;
     QObject::connect(&s, &SONICLOGIN::SignalHandler::sigtermReceived, &app, [&argc, &argv] {
         pid_t ppid = getppid();
         QString parentName = SONICLOGIN::getProcessNameByPid(ppid);
-        qWarning() << "HelperStartX11User: Received SIGTERM - diagnostic information:"
-                   << "parentProcess(PPID)=" << ppid << "=" << parentName << "arguments=" << QCoreApplication::arguments()
-                   << "displayServerCmd=" << (argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("<null>"))
-                   << "sessionCmd=" << (argc > 2 ? QString::fromLocal8Bit(argv[2]) : QStringLiteral("<null>")) << "uid=" << ::getuid();
+        sonicWarning() << "HelperStartX11User: Received SIGTERM - diagnostic information:"
+                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "arguments=" << QCoreApplication::arguments()
+                       << "displayServerCmd=" << (argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("<null>"))
+                       << "sessionCmd=" << (argc > 2 ? QString::fromLocal8Bit(argv[2]) : QStringLiteral("<null>")) << "uid=" << ::getuid();
         // SIGTERM is the normal graceful-stop path. Exit cleanly with
         // HELPER_SUCCESS (0) rather than -1, which truncated to 255 and was
         // reported to the parent UserSession as an error exit code.
@@ -59,16 +58,16 @@ int main(int argc, char **argv)
         } else if (signal == SIGQUIT) {
             pid_t ppid = getppid();
             QString parentName = SONICLOGIN::getProcessNameByPid(ppid);
-            qWarning() << "HelperStartX11User: Received SIGQUIT (signal 3) - diagnostic information:"
-                       << "parentProcess(PPID)=" << ppid << "=" << parentName << "arguments=" << QCoreApplication::arguments()
-                       << "displayServerCmd=" << (argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("<null>"))
-                       << "sessionCmd=" << (argc > 2 ? QString::fromLocal8Bit(argv[2]) : QStringLiteral("<null>")) << "uid=" << ::getuid();
+            sonicWarning() << "HelperStartX11User: Received SIGQUIT (signal 3) - diagnostic information:"
+                           << "parentProcess(PPID)=" << ppid << "=" << parentName << "arguments=" << QCoreApplication::arguments()
+                           << "displayServerCmd=" << (argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral("<null>"))
+                           << "sessionCmd=" << (argc > 2 ? QString::fromLocal8Bit(argv[2]) : QStringLiteral("<null>")) << "uid=" << ::getuid();
             QCoreApplication::instance()->exit(SONICLOGIN::Auth::HELPER_SUCCESS);
         }
     });
 
     if (::getuid() == 0) {
-        qCritical() << "HelperStartX11User: ERROR - cannot run as root!";
+        sonicCritical() << "HelperStartX11User: ERROR - cannot run as root!";
         return 33;
     }
 
@@ -76,12 +75,12 @@ int main(int argc, char **argv)
     if (Logind::isAvailable() && Logind::isELogind()) {
         int a_tty = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SYS_TTY_CONFIG, 0, 0);
         int a_pcap = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_IS_SET, CAP_SETPCAP, 0, 0);
-        qInfo() << "HelperStartX11User: ambient CAP_SYS_TTY_CONFIG=" << a_tty << "CAP_SETPCAP=" << a_pcap;
+        sonicInfo() << "HelperStartX11User: ambient CAP_SYS_TTY_CONFIG=" << a_tty << "CAP_SETPCAP=" << a_pcap;
     }
 #endif
 
     if (argc != 3) {
-        qCritical() << "HelperStartX11User: ERROR - wrong number of arguments:" << argc << "(expected 3)";
+        sonicCritical() << "HelperStartX11User: ERROR - wrong number of arguments:" << argc << "(expected 3)";
         QTextStream(stderr) << "Wrong number of arguments\n";
         return 33;
     }
@@ -90,13 +89,13 @@ int main(int argc, char **argv)
 
     XOrgUserHelper helper;
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &helper, [&helper] {
-        qDebug("quitting helper-start-x11");
+        sonicDebug().noquote() << QString::asprintf("quitting helper-start-x11");
         helper.stop();
     });
     QObject::connect(&helper, &XOrgUserHelper::displayChanged, &app, [&helper, &app] {
         auto args = QProcess::splitCommand(app.arguments()[2]);
         if (args.isEmpty()) {
-            qCritical() << "HelperStartX11User: ERROR - no session command to run!";
+            sonicCritical() << "HelperStartX11User: ERROR - no session command to run!";
             app.quit();
             return;
         }
@@ -104,9 +103,9 @@ int main(int argc, char **argv)
         QString program = args.takeFirst();
         QFileInfo fi(program);
         if (!fi.exists()) {
-            qCritical() << "HelperStartX11User: ERROR - executable does not exist:" << program;
+            sonicCritical() << "HelperStartX11User: ERROR - executable does not exist:" << program;
         } else if (!fi.isExecutable()) {
-            qCritical() << "HelperStartX11User: ERROR - file is not executable:" << program;
+            sonicCritical() << "HelperStartX11User: ERROR - file is not executable:" << program;
         }
 
         // Force flush to ensure logs appear before any crash
@@ -130,26 +129,26 @@ int main(int argc, char **argv)
                 // this they leak into the session. The bounding set stays
                 // whole so sudo in the session keeps every capability.
                 int amb_clear = prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_CLEAR_ALL, 0, 0, 0);
-                qInfo() << "HelperStartX11User session child: ambient clear all=" << (amb_clear == 0 ? "YES" : "NO");
+                sonicInfo() << "HelperStartX11User session child: ambient clear all=" << (amb_clear == 0 ? "YES" : "NO");
             });
         }
 #endif
 
         // Log process errors
         QObject::connect(process, &QProcess::errorOccurred, &app, [program](QProcess::ProcessError error) {
-            qCritical() << "HelperStartX11User: session process ERROR:" << error << program;
+            sonicCritical() << "HelperStartX11User: session process ERROR:" << error << program;
         });
 
         QObject::connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), &app, &QCoreApplication::quit);
         QObject::connect(process, &QProcess::errorOccurred, &app, [program](QProcess::ProcessError error) {
-            qCritical() << "HelperStartX11User: session process" << program << "error occurred:" << error;
+            sonicCritical() << "HelperStartX11User: session process" << program << "error occurred:" << error;
         });
 
         process->start();
     });
 
     if (!helper.start(app.arguments()[1])) {
-        qCritical() << "HelperStartX11User: X server failed to start, exiting with HELPER_DISPLAYSERVER_ERROR";
+        sonicCritical() << "HelperStartX11User: X server failed to start, exiting with HELPER_DISPLAYSERVER_ERROR";
         return Auth::HELPER_DISPLAYSERVER_ERROR;
     }
     return app.exec();

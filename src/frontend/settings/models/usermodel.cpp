@@ -5,6 +5,7 @@
  */
 
 #include <KUser>
+#include <Sonic/Logging/Log>
 
 #include <pwd.h>
 
@@ -90,7 +91,7 @@ void UserModel::populate()
 
     for (const KUser &user : KUser::allUsers()) {
         if (!user.isValid()) {
-            qWarning() << "Invalid user";
+            sonicWarning() << "Invalid user";
             continue;
         }
 
@@ -110,7 +111,7 @@ void UserModel::populate()
 
         struct passwd *pw = getpwuid(uid);
         if (!pw) {
-            qWarning() << "Failed to determine if user requires password for login";
+            sonicWarning() << "Failed to determine if user requires password for login";
             continue;
         }
         const bool needsPassword = strcmp(pw->pw_passwd, "") != 0;

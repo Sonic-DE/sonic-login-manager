@@ -31,7 +31,7 @@ public:
     /**
      * Run all provisioning steps.
      * Returns true on success, false on failure.
-     * Logs errors via qCritical().
+     * Logs errors via sonicCritical().
      */
     bool provision();
 

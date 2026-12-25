@@ -12,11 +12,9 @@
 #include <Sonic/Logging/Logging>
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QLoggingCategory>
 #include <QProcess>
 #include <QStandardPaths>
 #include <errno.h>
@@ -35,37 +33,37 @@ SelfProvisioner::~SelfProvisioner() = default;
 bool SelfProvisioner::provision()
 {
     if (!createGreeterUser()) {
-        qCritical() << "SelfProvisioner: Failed to create soniclogin user";
+        sonicCritical() << "SelfProvisioner: Failed to create soniclogin user";
         return false;
     }
 
     installLogging();
 
-    qDebug() << "SelfProvisioner: Starting system provisioning...";
+    sonicDebug() << "SelfProvisioner: Starting system provisioning...";
 
     if (!createStateDirectory()) {
-        qCritical() << "SelfProvisioner: Failed to create state directory";
+        sonicCritical() << "SelfProvisioner: Failed to create state directory";
         return false;
     }
 
     if (!createDbusDirectory()) {
-        qCritical() << "SelfProvisioner: Failed to create dbus directory";
+        sonicCritical() << "SelfProvisioner: Failed to create dbus directory";
         return false;
     }
 
     if (!createRuntimeDirectory()) {
-        qCritical() << "SelfProvisioner: Failed to create runtime directory";
+        sonicCritical() << "SelfProvisioner: Failed to create runtime directory";
         return false;
     }
 
     if (!cleanupAuthSockets()) {
-        qCritical() << "SelfProvisioner: Failed to clean up auth sockets";
+        sonicCritical() << "SelfProvisioner: Failed to clean up auth sockets";
         return false;
     }
 
     importLegacyPlasmaLoginConfigs();
 
-    qDebug() << "SelfProvisioner: System provisioning complete.";
+    sonicDebug() << "SelfProvisioner: System provisioning complete.";
     return true;
 }
 
@@ -78,17 +76,17 @@ bool SelfProvisioner::runCommand(const QString &program, const QStringList &args
     proc.start();
 
     if (!proc.waitForStarted()) {
-        qCritical() << "SelfProvisioner: Failed to start command:" << program << args << "error:" << proc.errorString();
+        sonicCritical() << "SelfProvisioner: Failed to start command:" << program << args << "error:" << proc.errorString();
         return false;
     }
 
     if (!proc.waitForFinished(-1)) {
-        qCritical() << "SelfProvisioner: Command timed out:" << program << args;
+        sonicCritical() << "SelfProvisioner: Command timed out:" << program << args;
         return false;
     }
 
     if (proc.exitCode() != 0) {
-        qCritical() << "SelfProvisioner: Command failed:" << program << args << "exit code:" << proc.exitCode() << "output:" << proc.readAll();
+        sonicCritical() << "SelfProvisioner: Command failed:" << program << args << "exit code:" << proc.exitCode() << "output:" << proc.readAll();
         return false;
     }
 
@@ -104,17 +102,17 @@ bool SelfProvisioner::runCommandIgnorableFailure(const QString &program, const Q
     proc.start();
 
     if (!proc.waitForStarted()) {
-        qWarning() << "SelfProvisioner: Failed to start command (ignored):" << program << args << "error:" << proc.errorString();
+        sonicWarning() << "SelfProvisioner: Failed to start command (ignored):" << program << args << "error:" << proc.errorString();
         return false;
     }
 
     if (!proc.waitForFinished(-1)) {
-        qWarning() << "SelfProvisioner: Command timed out (ignored):" << program << args;
+        sonicWarning() << "SelfProvisioner: Command timed out (ignored):" << program << args;
         return false;
     }
 
     if (proc.exitCode() != 0) {
-        qWarning() << "SelfProvisioner: Command failed (ignored):" << program << args << "exit code:" << proc.exitCode();
+        sonicWarning() << "SelfProvisioner: Command failed (ignored):" << program << args << "exit code:" << proc.exitCode();
         return false;
     }
 
@@ -123,7 +121,7 @@ bool SelfProvisioner::runCommandIgnorableFailure(const QString &program, const Q
 
 bool SelfProvisioner::userExists(const QString &user, QString *passwdLine)
 {
-    qDebug() << "SelfProvisioner: Checking if user exists:" << user;
+    sonicDebug() << "SelfProvisioner: Checking if user exists:" << user;
 
 #ifdef Q_OS_FREEBSD
     // On FreeBSD, prefer pw usershow as it's more reliable
@@ -162,7 +160,7 @@ bool SelfProvisioner::userExists(const QString &user, QString *passwdLine)
 
 bool SelfProvisioner::groupExists(const QString &group)
 {
-    qDebug() << "SelfProvisioner: Checking if group exists:" << group;
+    sonicDebug() << "SelfProvisioner: Checking if group exists:" << group;
 
 #ifdef Q_OS_FREEBSD
     // On FreeBSD, prefer pw groupshow as it's more reliable
@@ -227,7 +225,7 @@ bool SelfProvisioner::getUserIds(uid_t *uid, gid_t *gid)
 bool SelfProvisioner::setOwnership(const QString &path, uid_t uid, gid_t gid)
 {
     if (::chown(path.toLocal8Bit().constData(), uid, gid) != 0) {
-        qCritical() << "SelfProvisioner: Failed to set ownership for" << path << ":" << strerror(errno);
+        sonicCritical() << "SelfProvisioner: Failed to set ownership for" << path << ":" << strerror(errno);
         return false;
     }
     return true;
@@ -236,7 +234,7 @@ bool SelfProvisioner::setOwnership(const QString &path, uid_t uid, gid_t gid)
 bool SelfProvisioner::setPermissions(const QString &path, mode_t mode)
 {
     if (::chmod(path.toLocal8Bit().constData(), mode) != 0) {
-        qCritical() << "SelfProvisioner: Failed to set permissions for" << path << ":" << strerror(errno);
+        sonicCritical() << "SelfProvisioner: Failed to set permissions for" << path << ":" << strerror(errno);
         return false;
     }
     return true;
@@ -244,27 +242,27 @@ bool SelfProvisioner::setPermissions(const QString &path, mode_t mode)
 
 bool SelfProvisioner::createGreeterUser()
 {
-    qDebug() << "SelfProvisioner: Checking for soniclogin user...";
+    sonicDebug() << "SelfProvisioner: Checking for soniclogin user...";
 
     // Check if user exists
     QString passwdLine;
     if (userExists(QStringLiteral("soniclogin"), &passwdLine)) {
-        qDebug() << "SelfProvisioner: soniclogin user already exists.";
+        sonicDebug() << "SelfProvisioner: soniclogin user already exists.";
 
         // Always ensure home directory points to state dir
         QString currentHome = passwdLine.section(QLatin1Char(':'), 5, 5);
         if (currentHome != QStringLiteral(STATE_DIR)) {
-            qDebug() << "SelfProvisioner: Updating soniclogin home directory to" << QStringLiteral(STATE_DIR);
+            sonicDebug() << "SelfProvisioner: Updating soniclogin home directory to" << QStringLiteral(STATE_DIR);
 #ifdef Q_OS_FREEBSD
             // BSD uses different syntax
             if (!runCommand(QStringLiteral("pw"), {QStringLiteral("usermod"), QStringLiteral("soniclogin"), QStringLiteral("-d"), QStringLiteral(STATE_DIR)})) {
-                qCritical() << "SelfProvisioner: Failed to update soniclogin home directory";
+                sonicCritical() << "SelfProvisioner: Failed to update soniclogin home directory";
                 return false;
             }
 #else
             // Linux uses usermod -d
             if (!runCommand(QStringLiteral("usermod"), {QStringLiteral("-d"), QStringLiteral(STATE_DIR), QStringLiteral("soniclogin")})) {
-                qCritical() << "SelfProvisioner: Failed to update soniclogin home directory";
+                sonicCritical() << "SelfProvisioner: Failed to update soniclogin home directory";
                 return false;
             }
 #endif
@@ -272,30 +270,30 @@ bool SelfProvisioner::createGreeterUser()
     } else {
         // User doesn't exist, check if we're running as root
         if (geteuid() != 0) {
-            qCritical() << "SelfProvisioner: soniclogin user does not exist and we're not running as root. Cannot create user.";
+            sonicCritical() << "SelfProvisioner: soniclogin user does not exist and we're not running as root. Cannot create user.";
             return false;
         }
 
         // First ensure the group exists
         if (!groupExists(QStringLiteral("soniclogin"))) {
-            qDebug() << "SelfProvisioner: Creating soniclogin group...";
+            sonicDebug() << "SelfProvisioner: Creating soniclogin group...";
 #ifdef Q_OS_FREEBSD
             // BSD uses pw groupadd
             if (!runCommand(QStringLiteral("pw"), {QStringLiteral("groupadd"), QStringLiteral("soniclogin")})) {
-                qCritical() << "SelfProvisioner: Failed to create soniclogin group";
+                sonicCritical() << "SelfProvisioner: Failed to create soniclogin group";
                 return false;
             }
 #else
             // Linux uses groupadd --system
             if (!runCommand(QStringLiteral("groupadd"), {QStringLiteral("--system"), QStringLiteral("soniclogin")})) {
-                qCritical() << "SelfProvisioner: Failed to create soniclogin group";
+                sonicCritical() << "SelfProvisioner: Failed to create soniclogin group";
                 return false;
             }
 #endif
         }
 
         // Now create the user
-        qDebug() << "SelfProvisioner: Creating soniclogin user...";
+        sonicDebug() << "SelfProvisioner: Creating soniclogin user...";
         QString shell = nologinShell();
 #ifdef Q_OS_FREEBSD
         // BSD uses pw useradd
@@ -308,7 +306,7 @@ bool SelfProvisioner::createGreeterUser()
                          QStringLiteral(STATE_DIR),
                          QStringLiteral("-s"),
                          shell})) {
-            qCritical() << "SelfProvisioner: Failed to create soniclogin user";
+            sonicCritical() << "SelfProvisioner: Failed to create soniclogin user";
             return false;
         }
 #else
@@ -323,18 +321,18 @@ bool SelfProvisioner::createGreeterUser()
                          shell,
                          QStringLiteral("--no-create-home"),
                          QStringLiteral("soniclogin")})) {
-            qCritical() << "SelfProvisioner: Failed to create soniclogin user";
+            sonicCritical() << "SelfProvisioner: Failed to create soniclogin user";
             return false;
         }
 #endif
 
         // Verify the user was created
         if (!userExists(QStringLiteral("soniclogin"))) {
-            qCritical() << "SelfProvisioner: User creation command succeeded but user still doesn't exist";
+            sonicCritical() << "SelfProvisioner: User creation command succeeded but user still doesn't exist";
             return false;
         }
 
-        qDebug() << "SelfProvisioner: Successfully created soniclogin user";
+        sonicDebug() << "SelfProvisioner: Successfully created soniclogin user";
     }
 
     // Add soniclogin user to required groups (video, input, render)
@@ -350,7 +348,7 @@ bool SelfProvisioner::createGreeterUser()
             continue; // Group doesn't exist, skip
         }
 
-        qDebug() << "SelfProvisioner: Adding soniclogin to group" << grp;
+        sonicDebug() << "SelfProvisioner: Adding soniclogin to group" << grp;
 #ifdef Q_OS_FREEBSD
         // BSD uses pw groupmod
         runCommandIgnorableFailure(QStringLiteral("pw"), {QStringLiteral("groupmod"), grp, QStringLiteral("-m"), QStringLiteral("soniclogin")});
@@ -365,7 +363,7 @@ bool SelfProvisioner::createGreeterUser()
 
 bool SelfProvisioner::createStateDirectory()
 {
-    qDebug() << "SelfProvisioner: Setting up state directory:" << QStringLiteral(STATE_DIR);
+    sonicDebug() << "SelfProvisioner: Setting up state directory:" << QStringLiteral(STATE_DIR);
 
     const QStringList subdirs = {
         QStringLiteral(STATE_DIR),
@@ -382,10 +380,10 @@ bool SelfProvisioner::createStateDirectory()
         QDir dir;
         if (!dir.exists(path)) {
             if (!dir.mkpath(path)) {
-                qCritical() << "SelfProvisioner: Failed to create directory:" << path;
+                sonicCritical() << "SelfProvisioner: Failed to create directory:" << path;
                 return false;
             }
-            qDebug() << "SelfProvisioner: Created directory:" << path;
+            sonicDebug() << "SelfProvisioner: Created directory:" << path;
         }
     }
 
@@ -393,17 +391,17 @@ bool SelfProvisioner::createStateDirectory()
     uid_t uid;
     gid_t gid;
     if (!getUserIds(&uid, &gid)) {
-        qCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
+        sonicCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
         return false;
     }
 
     for (const QString &path : subdirs) {
         if (!setOwnership(path, uid, gid)) {
-            qCritical() << "SelfProvisioner: Failed to set ownership for directory:" << path;
+            sonicCritical() << "SelfProvisioner: Failed to set ownership for directory:" << path;
             return false;
         }
         if (!setPermissions(path, 0755)) {
-            qCritical() << "SelfProvisioner: Failed to set permissions for directory:" << path;
+            sonicCritical() << "SelfProvisioner: Failed to set permissions for directory:" << path;
             return false;
         }
     }
@@ -413,23 +411,23 @@ bool SelfProvisioner::createStateDirectory()
 
 bool SelfProvisioner::createRuntimeDirectory()
 {
-    qDebug() << "SelfProvisioner: Setting up runtime directory:" << QStringLiteral(RUNTIME_DIR);
+    sonicDebug() << "SelfProvisioner: Setting up runtime directory:" << QStringLiteral(RUNTIME_DIR);
 
     QDir dir;
     if (dir.exists(QStringLiteral(RUNTIME_DIR))) {
-        qDebug() << "SelfProvisioner: Runtime directory already exists.";
+        sonicDebug() << "SelfProvisioner: Runtime directory already exists.";
     } else {
         if (!dir.mkpath(QStringLiteral(RUNTIME_DIR))) {
-            qCritical() << "SelfProvisioner: Failed to create runtime directory:" << QStringLiteral(RUNTIME_DIR);
+            sonicCritical() << "SelfProvisioner: Failed to create runtime directory:" << QStringLiteral(RUNTIME_DIR);
             return false;
         }
-        qDebug() << "SelfProvisioner: Created runtime directory.";
+        sonicDebug() << "SelfProvisioner: Created runtime directory.";
     }
 
     // Runtime dir must be owned by the greeter user so it can create its home subdirectories.
     // Keep it world-readable/traversable since this is a system account.
     if (!setPermissions(QStringLiteral(RUNTIME_DIR), 0755)) {
-        qCritical() << "SelfProvisioner: Failed to set permissions for runtime directory";
+        sonicCritical() << "SelfProvisioner: Failed to set permissions for runtime directory";
         return false;
     }
 
@@ -437,12 +435,12 @@ bool SelfProvisioner::createRuntimeDirectory()
     uid_t uid;
     gid_t gid;
     if (!getUserIds(&uid, &gid)) {
-        qCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
+        sonicCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
         return false;
     }
 
     if (!setOwnership(QStringLiteral(RUNTIME_DIR), uid, gid)) {
-        qCritical() << "SelfProvisioner: Failed to set ownership for runtime directory";
+        sonicCritical() << "SelfProvisioner: Failed to set ownership for runtime directory";
         return false;
     }
 
@@ -451,7 +449,7 @@ bool SelfProvisioner::createRuntimeDirectory()
 
 bool SelfProvisioner::createDbusDirectory()
 {
-    qDebug() << "SelfProvisioner: Setting up dbus directory...";
+    sonicDebug() << "SelfProvisioner: Setting up dbus directory...";
 
     const QString dbusDir = QStringLiteral(STATE_DIR) + QStringLiteral("/.dbus");
     const QString sessionBusDir = dbusDir + QStringLiteral("/session-bus");
@@ -459,10 +457,10 @@ bool SelfProvisioner::createDbusDirectory()
     QDir dir;
     if (!dir.exists(sessionBusDir)) {
         if (!dir.mkpath(sessionBusDir)) {
-            qCritical() << "SelfProvisioner: Failed to create dbus session-bus directory:" << sessionBusDir;
+            sonicCritical() << "SelfProvisioner: Failed to create dbus session-bus directory:" << sessionBusDir;
             return false;
         }
-        qDebug() << "SelfProvisioner: Created dbus session-bus directory:" << sessionBusDir;
+        sonicDebug() << "SelfProvisioner: Created dbus session-bus directory:" << sessionBusDir;
     }
 
     // Set ownership (soniclogin:soniclogin) and permissions (700) for dbus directories.
@@ -471,18 +469,18 @@ bool SelfProvisioner::createDbusDirectory()
     uid_t uid;
     gid_t gid;
     if (!getUserIds(&uid, &gid)) {
-        qCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
+        sonicCritical() << "SelfProvisioner: Failed to get soniclogin user/group IDs";
         return false;
     }
 
     const QStringList dbusPaths = {dbusDir, sessionBusDir};
     for (const QString &path : dbusPaths) {
         if (!setOwnership(path, uid, gid)) {
-            qCritical() << "SelfProvisioner: Failed to set ownership for dbus directory:" << path;
+            sonicCritical() << "SelfProvisioner: Failed to set ownership for dbus directory:" << path;
             return false;
         }
         if (!setPermissions(path, 0700)) {
-            qCritical() << "SelfProvisioner: Failed to set permissions for dbus directory:" << path;
+            sonicCritical() << "SelfProvisioner: Failed to set permissions for dbus directory:" << path;
             return false;
         }
     }
@@ -496,7 +494,7 @@ void SelfProvisioner::installLogging()
     // service manager's capture; an insecure old /var/log/sonic is moved aside.
     Sonic::Logging::install({.rotateOnStartup = true});
     const QString logFile = Sonic::Logging::logFilePath();
-    qInfo() << "SelfProvisioner: logging to" << (logFile.isEmpty() ? QStringLiteral("the service manager's output") : logFile) << "as uid" << geteuid();
+    sonicInfo() << "SelfProvisioner: logging to" << (logFile.isEmpty() ? QStringLiteral("the service manager's output") : logFile) << "as uid" << geteuid();
     removeOldLogFiles();
 }
 
@@ -514,20 +512,20 @@ void SelfProvisioner::removeOldLogFiles()
         }
         // An old service file may still point this daemon's own output here.
         if ((haveOut && st.st_dev == out.st_dev && st.st_ino == out.st_ino) || (haveErr && st.st_dev == err.st_dev && st.st_ino == err.st_ino)) {
-            qInfo() << "SelfProvisioner: keeping" << path << "because it is this daemon's output";
+            sonicInfo() << "SelfProvisioner: keeping" << path << "because it is this daemon's output";
             continue;
         }
         if (QFile::remove(path)) {
-            qInfo() << "SelfProvisioner: removed the old log file" << path;
+            sonicInfo() << "SelfProvisioner: removed the old log file" << path;
         } else {
-            qWarning() << "SelfProvisioner: cannot remove the old log file" << path;
+            sonicWarning() << "SelfProvisioner: cannot remove the old log file" << path;
         }
     }
 }
 
 bool SelfProvisioner::cleanupAuthSockets()
 {
-    qDebug() << "SelfProvisioner: Cleaning up stale auth sockets...";
+    sonicDebug() << "SelfProvisioner: Cleaning up stale auth sockets...";
 
     // Each pattern is an absolute path glob. Split into directory and
     // name filter so QDir can resolve absolute paths correctly.
@@ -541,9 +539,9 @@ bool SelfProvisioner::cleanupAuthSockets()
         const QStringList entries = dir.entryList(QStringList(nameFilter), QDir::Files);
         for (const QString &entry : entries) {
             const QString fullPath = dirPath + QLatin1Char('/') + entry;
-            qDebug() << "SelfProvisioner: Removing stale socket:" << fullPath;
+            sonicDebug() << "SelfProvisioner: Removing stale socket:" << fullPath;
             if (!QFile::remove(fullPath)) {
-                qWarning() << "SelfProvisioner: Failed to remove:" << fullPath;
+                sonicWarning() << "SelfProvisioner: Failed to remove:" << fullPath;
             }
         }
     }
@@ -554,7 +552,7 @@ bool SelfProvisioner::cleanupAuthSockets()
 bool SelfProvisioner::copyDirRecursive(const QString &srcDir, const QString &dstDir)
 {
     if (!QDir().mkpath(dstDir)) {
-        qWarning() << "copyDirRecursive: failed to create destination" << dstDir;
+        sonicWarning() << "copyDirRecursive: failed to create destination" << dstDir;
         return false;
     }
 
@@ -568,7 +566,7 @@ bool SelfProvisioner::copyDirRecursive(const QString &srcDir, const QString &dst
             }
         } else if (entry.isFile()) {
             if (!QFile::copy(entry.absoluteFilePath(), dstPath)) {
-                qWarning() << "copyDirRecursive: failed to copy" << entry.absoluteFilePath() << "->" << dstPath;
+                sonicWarning() << "copyDirRecursive: failed to copy" << entry.absoluteFilePath() << "->" << dstPath;
                 return false;
             }
             QFile::setPermissions(dstPath, QFile::permissions(entry.absoluteFilePath()));
@@ -585,7 +583,7 @@ bool SelfProvisioner::importLegacyPlasmaLoginConfigs()
     }
     const QString sentinelPath = QStringLiteral(RUNTIME_DIR "/imported-plasmalogin-to-soniclogin");
     if (QFile::exists(sentinelPath)) {
-        qDebug() << "import: sentinel exists; skipping scan this boot";
+        sonicDebug() << "import: sentinel exists; skipping scan this boot";
         return true;
     }
 
@@ -603,12 +601,12 @@ bool SelfProvisioner::importLegacyPlasmaLoginConfigs()
 
     for (const ImportPair &pair : pairs) {
         if (QFileInfo::exists(pair.target)) {
-            qInfo() << "import: skipping" << pair.legacy << "because" << pair.target << "already exists";
+            sonicInfo() << "import: skipping" << pair.legacy << "because" << pair.target << "already exists";
             ++skipped;
             continue;
         }
         if (!QFileInfo::exists(pair.legacy)) {
-            qDebug() << "import: no source" << pair.legacy << ", nothing to do";
+            sonicDebug() << "import: no source" << pair.legacy << ", nothing to do";
             continue;
         }
         const QFileInfo legacyInfo(pair.legacy);
@@ -621,29 +619,29 @@ bool SelfProvisioner::importLegacyPlasmaLoginConfigs()
                 QFile::setPermissions(pair.target, QFile::permissions(pair.legacy));
             }
         } else {
-            qWarning() << "import:" << pair.legacy << "is neither file nor directory, skipping";
+            sonicWarning() << "import:" << pair.legacy << "is neither file nor directory, skipping";
             continue;
         }
         if (ok) {
-            qInfo() << "import: copied" << pair.legacy << "->" << pair.target;
+            sonicInfo() << "import: copied" << pair.legacy << "->" << pair.target;
             ++copied;
         } else {
-            qWarning() << "import: failed to copy" << pair.legacy << "->" << pair.target;
+            sonicWarning() << "import: failed to copy" << pair.legacy << "->" << pair.target;
             ++failed;
         }
     }
 
     const QString sysDefaultsRoot = QFileInfo(QStringLiteral(SYSTEM_CONFIG_DIR)).absolutePath();
     if (QFileInfo(sysDefaultsRoot).isDir()) {
-        qInfo() << "import: skipping /usr/lib/plasmalogin because" << sysDefaultsRoot << "already exists";
+        sonicInfo() << "import: skipping /usr/lib/plasmalogin because" << sysDefaultsRoot << "already exists";
         ++skipped;
     } else if (!QFileInfo(QStringLiteral("/usr/lib/plasmalogin")).isDir()) {
-        qDebug() << "import: no source /usr/lib/plasmalogin, nothing to do";
+        sonicDebug() << "import: no source /usr/lib/plasmalogin, nothing to do";
     } else if (copyDirRecursive(QStringLiteral("/usr/lib/plasmalogin"), sysDefaultsRoot)) {
-        qInfo() << "import: copied /usr/lib/plasmalogin to" << sysDefaultsRoot;
+        sonicInfo() << "import: copied /usr/lib/plasmalogin to" << sysDefaultsRoot;
         ++copied;
     } else {
-        qWarning() << "import: failed to copy /usr/lib/plasmalogin to" << sysDefaultsRoot;
+        sonicWarning() << "import: failed to copy /usr/lib/plasmalogin to" << sysDefaultsRoot;
         ++failed;
     }
 
@@ -653,10 +651,10 @@ bool SelfProvisioner::importLegacyPlasmaLoginConfigs()
         sentinel.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
         sentinel.close();
     } else {
-        qWarning() << "import: failed to create sentinel" << sentinelPath;
+        sonicWarning() << "import: failed to create sentinel" << sentinelPath;
     }
 
-    qInfo() << "import: copied" << copied << "files, skipped" << skipped << "existing targets," << failed << "failed";
+    sonicInfo() << "import: copied" << copied << "files, skipped" << skipped << "existing targets," << failed << "failed";
     return failed == 0;
 }
 
